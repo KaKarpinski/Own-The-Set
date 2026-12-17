@@ -1,4 +1,4 @@
-# Fitapp: plan MVP
+# Own The Set: plan MVP
 
 > Status: szkic do konsultacji · 2026-12-16
 > Źródło: Excel trenera `Kamil_karp.xlsx` (6 tygodni × dni A–D)
