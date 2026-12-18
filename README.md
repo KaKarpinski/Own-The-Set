@@ -84,7 +84,14 @@ Schemat MVP: `supabase/migrations/` (tabele z sekcji 3 planu). Każda tabela ma 
 
 - Profil (`profiles`) powstaje triggerem przy rejestracji, bez roli (`role = NULL`). Przy pierwszym logowaniu użytkownik wybiera rolę raz, przez RPC `choose_role('trainer' | 'athlete')`. Konto bez roli nie może niczego zapisać. Zmiana roli później i nadanie admina tylko ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
 - Uprawnienia trenera do podopiecznego daje tylko relacja `trainer_athletes` ze statusem `active`.
-- Seed (`supabase/seed.sql`): sprzęt ze skokami ciężaru, wstępna biblioteka bazowa ćwiczeń i systemowa reguła progresji.
+- Seed (`supabase/seed.sql`): equipment with weight steps, the base exercise library (every exercise from the trainer's Excel plan, with the file's spellings as aliases) and the system progression rule.
+
+## Trainer's plan (one-time load)
+
+The trainer's current Excel plan is loaded into the database once, as a SQL script, not through the app. The app has no Excel import.
+
+- The script lives in `fixtures/private/plan-seed.sql` next to the original file. That folder is git-ignored: it is real training data and the repo is public.
+- Run it once per database (local, then production) after both people have signed in and chosen their roles, and after `supabase/seed.sql` is loaded. Set the two e-mails at the top and run it in the Supabase Studio SQL editor (or `psql` as `postgres`). In one transaction it links the athlete to the trainer, saves the video links as the trainer's exercise overrides and creates the plan. It refuses to run twice for the same plan name.
 
 ## Struktura
 
@@ -94,6 +101,7 @@ src/components/ui/       komponenty shadcn/ui (`pnpm dlx shadcn@latest add <nazw
 src/lib/env.ts           walidacja zmiennych środowiskowych (Zod)
 src/lib/supabase/        klienci Supabase (client.ts, server.ts) + wygenerowane typy
 supabase/                config.jsonc, migracje, seed
+fixtures/private/        private data, git-ignored (the plan load script)
 e2e/                     testy Playwright
 ```
 
