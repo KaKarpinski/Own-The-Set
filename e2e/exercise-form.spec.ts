@@ -76,7 +76,7 @@ test("trainer adds own notes and video to a base exercise", async ({ page }) => 
   await cues.fill("Pas od 80 kg.");
   await video.fill("https://youtu.be/przysiad");
   await page.getByRole("button", { name: "Zapisz", exact: true }).click();
-  await expect(page.getByRole("status")).toHaveText("Zapisano.");
+  await expect(page.getByRole("status").filter({ hasText: "Zapisano." })).toBeVisible();
 
   await page.reload();
   await expect(cues).toHaveValue("Pas od 80 kg.");

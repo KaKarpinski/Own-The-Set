@@ -6,7 +6,7 @@ import { saveButtonClass } from "@/components/form-fields";
 import type { LibraryExercise } from "@/lib/exercises/library";
 import type { EquipmentOption } from "@/lib/exercises/queries";
 import { ExerciseLibrary } from "../../../../exercises/exercise-library";
-import { Modal } from "./modal";
+import { Modal } from "@/components/modal";
 
 /** Full-screen library in selection mode: pick several exercises, add them in that order. */
 export function ExercisePicker({

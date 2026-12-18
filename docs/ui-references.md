@@ -57,7 +57,7 @@ Zmiana koloru wiodącego: podmień `--mint` w `globals.css`.
 
 - Klikalny prototyp (prywatny canvas na claude.ai, wariant mięta jako pierwszy): https://claude.ai/artifact/FVjuLJVkdMSWdeX1Xqi6YQ
 - Kopia źródła w repo (na wypadek, gdyby link przestał działać): `docs/prototypes/ekran-treningu.dc.html`. To format canvasa Claude, nie uruchomi się samodzielnie. Służy jako dokumentacja układu, danych i logiki.
-- Implementacja w aplikacji: route `/my-trening`. Po wdrożeniu dodamy tu screenshoty (375 px).
+- Implementacja w aplikacji: route `/app/workouts/[workoutId]` (start z `/app`).
 
 ## Ekran treningu (kroki 8 i 9)
 

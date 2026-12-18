@@ -13,7 +13,7 @@ import {
 } from "@/lib/plans/day";
 import type { DayEditorItem } from "@/lib/plans/queries";
 import { NumberStepper } from "../../../number-stepper";
-import { Modal } from "./modal";
+import { Modal } from "@/components/modal";
 
 /** Bottom sheet with one exercise's prescription: sets, reps or time, RIR, rest, tempo, kg. */
 export function PrescriptionSheet({
