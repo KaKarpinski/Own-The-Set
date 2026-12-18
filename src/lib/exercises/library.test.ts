@@ -22,6 +22,8 @@ function exercise(overrides: Partial<LibraryExercise> & { name: string }): Libra
     loadType: "weight_total",
     isUnilateral: false,
     muscleGroups: [],
+    defaultCues: null,
+    videoUrl: null,
     isOwn: false,
     ...overrides,
   };

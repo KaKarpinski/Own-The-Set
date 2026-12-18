@@ -1,12 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-import { signInWithEmailCode, uniqueEmail } from "./helpers/auth";
-
-async function signUpAs(page: Page, role: "Trenerem" | "Podopiecznym", prefix: string) {
-  await page.goto("/login");
-  await signInWithEmailCode(page, uniqueEmail(prefix));
-  await expect(page).toHaveURL(/\/onboarding$/);
-  await page.getByRole("button", { name: new RegExp(role) }).click();
-}
+import { expect, test } from "@playwright/test";
+import { signUpAs } from "./helpers/auth";
 
 test("trainer browses, searches and filters the exercise library", async ({ page }) => {
   await signUpAs(page, "Trenerem", "library-trainer");

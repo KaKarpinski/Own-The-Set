@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, Search, X } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, Plus, Search, X } from "lucide-react";
 import {
   exerciseSubtitle,
   filterExercises,
@@ -124,6 +125,16 @@ export function ExerciseLibrary({
         ) : null}
       </div>
 
+      <Link
+        href="/trainer/exercises/new"
+        className="flex h-14 items-center gap-3 rounded-card border border-dashed border-input px-4 font-medium transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="flex size-8 items-center justify-center rounded-lg bg-secondary text-primary">
+          <Plus aria-hidden className="size-4" />
+        </span>
+        Dodaj własne ćwiczenie
+      </Link>
+
       {sections.length > 0 ? (
         <div className="flex flex-col gap-5" data-testid="exercise-list">
           {sections.map((section) => (
@@ -136,18 +147,26 @@ export function ExerciseLibrary({
               </h2>
               <ul className="flex flex-col divide-y divide-border overflow-hidden rounded-card border bg-card">
                 {section.exercises.map((exercise) => (
-                  <li key={exercise.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                      <span className="font-medium [overflow-wrap:anywhere]">{exercise.name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {exerciseSubtitle(exercise)}
+                  <li key={exercise.id}>
+                    <Link
+                      href={`/trainer/exercises/${exercise.id}`}
+                      className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+                    >
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="font-medium [overflow-wrap:anywhere]">
+                          {exercise.name}
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {exerciseSubtitle(exercise)}
+                        </span>
                       </span>
-                    </div>
-                    {exercise.isOwn ? (
-                      <span className="shrink-0 rounded-full bg-primary-tint px-2.5 py-1 text-xs font-semibold text-primary">
-                        Własne
-                      </span>
-                    ) : null}
+                      {exercise.isOwn ? (
+                        <span className="shrink-0 rounded-full bg-primary-tint px-2.5 py-1 text-xs font-semibold text-primary">
+                          Własne
+                        </span>
+                      ) : null}
+                      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </Link>
                   </li>
                 ))}
               </ul>

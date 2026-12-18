@@ -44,3 +44,12 @@ export async function signInWithEmailCode(page: Page, email: string) {
   await page.getByLabel("Kod z e-maila").fill(code);
   await page.getByRole("button", { name: "Zaloguj się" }).click();
 }
+
+/** Creates a fresh account with an emailed code and picks its role on /onboarding. */
+export async function signUpAs(page: Page, role: "Trenerem" | "Podopiecznym", prefix: string) {
+  await page.goto("/login");
+  await signInWithEmailCode(page, uniqueEmail(prefix));
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByRole("button", { name: new RegExp(role) }).click();
+  await expect(page).toHaveURL(role === "Trenerem" ? /\/trainer$/ : /\/app$/);
+}

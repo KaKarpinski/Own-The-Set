@@ -2,6 +2,14 @@ import type { Database } from "@/lib/supabase/database.types";
 
 export type LoadType = Database["public"]["Enums"]["load_type"];
 
+export const loadTypes = [
+  "weight_total",
+  "weight_per_hand",
+  "bodyweight",
+  "bodyweight_plus",
+  "time",
+] as const satisfies readonly LoadType[];
+
 /** One row of the trainer's exercise library (base library plus the trainer's own exercises). */
 export type LibraryExercise = {
   id: string;
@@ -12,6 +20,9 @@ export type LibraryExercise = {
   loadType: LoadType;
   isUnilateral: boolean;
   muscleGroups: string[];
+  /** Effective notes and video: the trainer's override wins over the base library. */
+  defaultCues: string | null;
+  videoUrl: string | null;
   isOwn: boolean;
 };
 
