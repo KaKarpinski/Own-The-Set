@@ -186,11 +186,11 @@
     "enabled": true,
     // The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
     // in emails.
-    "site_url": "http://127.0.0.1:3000",
+    "site_url": "http://localhost:3000",
     // The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
     // "external_url": "",
     // A list of *exact* URLs that auth providers are permitted to redirect to post authentication.
-    "additional_redirect_urls": ["https://127.0.0.1:3000"],
+    "additional_redirect_urls": ["http://localhost:3000/**", "http://127.0.0.1:3000/**"],
     // How long tokens are valid for, in seconds. Defaults to 3600 (1 hour), maximum 604,800 (1 week).
     "jwt_expiry": 3600,
     // JWT issuer URL. If not set, defaults to auth.external_url.
@@ -281,6 +281,18 @@
       //   "admin_email": "admin@email.com",
       //   "sender_name": "Admin"
       // },
+
+      // Sign-in by code: both templates (new and existing account) show the 6-digit code, not a link.
+      "template": {
+        "confirmation": {
+          "subject": "Twój kod logowania do Own The Set",
+          "content_path": "./supabase/templates/otp-code.html",
+        },
+        "magic_link": {
+          "subject": "Twój kod logowania do Own The Set",
+          "content_path": "./supabase/templates/otp-code.html",
+        },
+      },
 
       // Uncomment to customize email template
       // "template": {
@@ -379,6 +391,17 @@
     // `discord`, `facebook`, `github`, `gitlab`, `google`, `keycloak`, `linkedin_oidc`, `notion`, `twitch`,
     // `twitter`, `x`, `slack_oidc`, `spotify`, `workos`, `zoom`.
     "external": {
+      // Google sign-in. Keys live in supabase/.env (gitignored); setup steps in README.
+      "google": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "redirect_uri": "",
+        "url": "",
+        // Required for local Google sign-in.
+        "skip_nonce_check": true,
+        "email_optional": false,
+      },
       "apple": {
         "enabled": false,
         "client_id": "",

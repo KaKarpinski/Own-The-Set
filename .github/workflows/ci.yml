@@ -9,11 +9,6 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  # Atrapy: build i E2E w CI działają bez bazy (status Supabase pokazuje "brak połączenia").
-  NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
-  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-placeholder
-
 jobs:
   check:
     name: Lint, format, typecheck, test
@@ -61,6 +56,11 @@ jobs:
       - run: corepack enable pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
+      # E2E signs in for real: needs Postgres, Auth, the API gateway and Mailpit (sign-in codes).
+      - run: >-
+          pnpm exec supabase start
+          -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - run: pnpm db:env
       - run: pnpm build
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@v4

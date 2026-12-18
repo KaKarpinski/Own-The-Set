@@ -1,12 +1,16 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { getPublicEnv } from "@/lib/env";
 import type { Database } from "./database.types";
 
-// Klient Supabase dla Server Components, Server Actions i Route Handlers.
-// Odświeżanie sesji w proxy (dawne middleware) dochodzi w kroku 3.
+// Supabase client for Server Components, Server Actions and Route Handlers.
+// The session is refreshed in src/proxy.ts on every request.
 export async function createClient() {
+  // The client reads the clock while loading the session (token expiry), so keep it out of the
+  // prerendered shell. Resolves immediately at request time and in Server Actions.
+  await io();
   const env = getPublicEnv();
   const cookieStore = await cookies();
 
@@ -24,8 +28,8 @@ export async function createClient() {
               cookieStore.set(name, value, options);
             }
           } catch {
-            // Wywołane z Server Component: zapis ciasteczek jest tam niemożliwy.
-            // Sesję odświeży proxy (krok 3).
+            // Called from a Server Component, where cookies are read-only.
+            // Safe to ignore: src/proxy.ts refreshes the session.
           }
         },
       },

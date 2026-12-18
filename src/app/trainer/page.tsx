@@ -1,0 +1,115 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { AppHeader, Card, PageShell, PageSkeleton } from "@/components/page-shell";
+import { Button } from "@/components/ui/button";
+import { requireRole } from "@/lib/auth/session";
+import { getRequestOrigin } from "@/lib/request-origin";
+import { createClient } from "@/lib/supabase/server";
+import { createInvite, deleteInvite } from "./actions";
+import { CopyLink } from "./copy-link";
+
+export const metadata: Metadata = { title: "Panel trenera · Own The Set" };
+
+export default function TrainerPage() {
+  return (
+    <PageShell>
+      <Suspense fallback={<PageSkeleton />}>
+        <TrainerHome />
+      </Suspense>
+    </PageShell>
+  );
+}
+
+const dateFormat = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long" });
+
+async function TrainerHome() {
+  const user = await requireRole("trainer", "/trainer");
+  const supabase = await createClient();
+  const now = new Date();
+
+  const [{ data: athletes }, { data: invites }, origin] = await Promise.all([
+    supabase
+      .from("trainer_athletes")
+      .select(
+        "athlete_id, accepted_at, athlete:profiles!trainer_athletes_athlete_id_fkey(display_name)",
+      )
+      .eq("trainer_id", user.id)
+      .eq("status", "active")
+      .order("accepted_at", { ascending: false }),
+    supabase
+      .from("trainer_invites")
+      .select("id, token, expires_at")
+      .is("accepted_at", null)
+      .gt("expires_at", now.toISOString())
+      .order("created_at", { ascending: false }),
+    getRequestOrigin(),
+  ]);
+
+  return (
+    <>
+      <AppHeader title={`Cześć, ${user.displayName || "trenerze"}`} subtitle="Panel trenera" />
+
+      <Card>
+        <h2 className="text-lg font-semibold">Podopieczni</h2>
+        {athletes && athletes.length > 0 ? (
+          <ul className="flex flex-col divide-y divide-border" data-testid="athlete-list">
+            {athletes.map((row) => (
+              <li key={row.athlete_id} className="flex items-center justify-between py-3">
+                <span className="font-medium">{row.athlete?.display_name || "Bez nazwy"}</span>
+                {row.accepted_at ? (
+                  <span className="text-xs text-muted-foreground">
+                    od {dateFormat.format(new Date(row.accepted_at))}
+                  </span>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Nie masz jeszcze podopiecznych. Wyślij komuś link zaproszenia.
+          </p>
+        )}
+      </Card>
+
+      <Card>
+        <div className="flex flex-col gap-1">
+          <h2 className="text-lg font-semibold">Zaproś podopiecznego</h2>
+          <p className="text-sm text-muted-foreground">
+            Link działa jeden raz i wygasa po 7 dniach. Podopieczny loguje się przez Google albo
+            kodem z e-maila i od razu łączy się z Tobą.
+          </p>
+        </div>
+
+        {invites && invites.length > 0 ? (
+          <ul className="flex flex-col gap-4" data-testid="invite-list">
+            {invites.map((invite) => (
+              <li key={invite.id} className="flex flex-col gap-2">
+                <CopyLink url={`${origin}/invite/${invite.token}`} />
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Ważny do {dateFormat.format(new Date(invite.expires_at))}</span>
+                  <form action={deleteInvite}>
+                    <input type="hidden" name="id" value={invite.id} />
+                    <Button
+                      type="submit"
+                      variant="link"
+                      size="xs"
+                      className="px-0 text-muted-foreground"
+                    >
+                      Usuń link
+                    </Button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+
+        <form action={createInvite}>
+          <Button type="submit" className="h-12 w-full rounded-xl text-base">
+            Utwórz link zaproszenia
+          </Button>
+        </form>
+      </Card>
+    </>
+  );
+}
