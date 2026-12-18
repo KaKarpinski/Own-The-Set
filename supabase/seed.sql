@@ -85,6 +85,6 @@ insert into public.exercises
   ('Allahy', '{"Allahy siedząc", "Allahy na wyciągu", "Cable crunch"}',
     '00000000-0000-4000-8000-000000000105', 'weight_total', false, '{"brzuch"}');
 
--- System rule. Step 6 (the rule engine) sets its parameters.
+-- System example rule. Empty params use the defaults from src/lib/progression/e1rm-autoreg.ts.
 insert into public.progression_rules (name, algorithm, params, is_default) values
   ('e1RM-autoreg', 'e1rm-autoreg', '{}', true);

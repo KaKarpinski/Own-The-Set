@@ -88,6 +88,12 @@ export const appliesLabels: Record<Applies, string> = {
 
 const maxAmount: Record<ConditionUnit, number> = { kg: 50, percent: 50, step: 10 };
 
+function amountLimitMessage(unit: ConditionUnit): string {
+  if (unit === "percent") return `Najwyżej ${maxAmount.percent}%.`;
+  if (unit === "step") return `Najwyżej ${maxAmount.step} skoków.`;
+  return `Najwyżej ${maxAmount.kg} kg.`;
+}
+
 export const conditionSchema = z
   .object({
     reps: z.enum(repStates).optional(),
@@ -111,7 +117,7 @@ export const conditionSchema = z
       ctx.addIssue({
         code: "custom",
         path: ["amount"],
-        message: `Najwyżej ${maxAmount[condition.unit]} ${unitLabels[condition.unit]}.`,
+        message: amountLimitMessage(condition.unit),
       });
     } else if (condition.unit === "step" && !Number.isInteger(condition.amount)) {
       ctx.addIssue({
