@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Ekran treningu · dzień A</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0E0F0C}
+a{color:#F2F2EE}a:hover{color:#FFFFFF}
+button{font-family:inherit;cursor:pointer}
+input:focus,textarea:focus{outline:2px solid #F2F2EE;outline-offset:1px}
+button:focus-visible{outline:2px solid #F2F2EE;outline-offset:2px}
+.ots-scroll::-webkit-scrollbar{display:none}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; display: flex; flex-direction: column; background: #0E0F0C; color: #F2F2EE; font-family: Inter, system-ui, sans-serif">
+
+  <header style="padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 10px; background: #0E0F0C; border-bottom: 1px solid #22241D">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <button aria-label="Zakończ trening" onClick="{{finish}}" style="width: 44px; height: 44px; border-radius: 22px; border: 1px solid #2E3027; background: transparent; color: #F2F2EE; display: flex; align-items: center; justify-content: center">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
+      </button>
+      <div style="text-align: center">
+        <div style="font-size: 13px; font-weight: 600">Tydzień 1 · Dzień A</div>
+        <div style="font-size: 12px; color: #A3A59B">{{headerSub}}</div>
+      </div>
+      <div style="width: 44px; height: 44px"></div>
+    </div>
+
+    <sc-if value="{{restIdle}}" hint-placeholder-val="{{false}}">
+      <button onClick="{{startRest}}" aria-label="Uruchom przerwę {{restSuggestText}}" style="width: 100%; box-sizing: border-box; border: 1.5px dashed #3A3D31; background: #14150F; border-radius: 20px; padding: 14px 12px; color: #F2F2EE; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: #A3A59B">PRZERWA · {{restForName}}</span>
+        <span style="display: flex; align-items: center; gap: 14px">
+          <span style="width: 44px; height: 44px; border-radius: 22px; background: {{accent}}; color: #0E0F0C; display: flex; align-items: center; justify-content: center">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"></path></svg>
+          </span>
+          <span style="font-family: 'Space Grotesk', sans-serif; font-size: 60px; line-height: 64px; font-weight: 600; font-variant-numeric: tabular-nums">{{restSuggestText}}</span>
+        </span>
+        <span style="font-size: 13px; color: #A3A59B">Dotknij, aby uruchomić przerwę</span>
+      </button>
+    </sc-if>
+    <sc-if value="{{restRunning}}" hint-placeholder-val="{{true}}">
+      <div style="width: 100%; box-sizing: border-box; border: 1.5px solid #3A3D31; background: #14150F; border-radius: 20px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px">
+        <div style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: {{accent}}">PRZERWA · {{restForName}}</div>
+        <div style="font-family: 'Space Grotesk', sans-serif; font-size: 64px; line-height: 64px; font-weight: 600; color: {{accent}}; font-variant-numeric: tabular-nums">{{restText}}</div>
+        <div style="width: 100%; height: 4px; border-radius: 2px; background: #26281F; overflow: hidden">
+          <div style="{{restBarStyle}}"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); gap: 8px; width: 100%">
+          <button onClick="{{minus15}}" style="height: 44px; border-radius: 12px; border: 1px solid #2E3027; background: #1A1B17; color: #F2F2EE; font-size: 15px; font-weight: 600">−15 s</button>
+          <button onClick="{{stopRest}}" style="height: 44px; border-radius: 12px; border: none; background: {{accent}}; color: #0E0F0C; font-size: 15px; font-weight: 700">Zakończ wcześniej</button>
+          <button onClick="{{plus15}}" style="height: 44px; border-radius: 12px; border: 1px solid #2E3027; background: #1A1B17; color: #F2F2EE; font-size: 15px; font-weight: 600">+15 s</button>
+        </div>
+      </div>
+    </sc-if>
+    <sc-if value="{{restOver}}" hint-placeholder-val="{{false}}">
+      <button onClick="{{startRest}}" aria-label="Przerwa skończona. Uruchom nową przerwę {{restSuggestText}}" style="width: 100%; box-sizing: border-box; border: 1.5px solid {{accent}}; background: {{accentTint}}; border-radius: 20px; padding: 14px 12px; color: #F2F2EE; display: flex; flex-direction: column; align-items: center; gap: 6px">
+        <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.12em; color: {{accent}}">KONIEC PRZERWY</span>
+        <span style="font-family: 'Space Grotesk', sans-serif; font-size: 60px; line-height: 64px; font-weight: 600; color: {{accent}}; font-variant-numeric: tabular-nums">0:00</span>
+        <span style="font-size: 13px; color: #C9CBC0">Dotknij, aby uruchomić nową przerwę ({{restSuggestText}})</span>
+      </button>
+    </sc-if>
+
+    <div style="font-size: 13px; line-height: 18px; color: #C9CBC0; text-align: center">{{nextText}}</div>
+    <div style="display: flex; gap: 4px">
+      <sc-for list="{{segments}}" as="s" hint-placeholder-count="4">
+        <div style="{{s.style}}"></div>
+      </sc-for>
+    </div>
+  </header>
+
+  <main class="ots-scroll" style="flex: 1; overflow-y: auto; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 14px; scrollbar-width: none">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+      <section style="{{g.wrapStyle}}">
+        <sc-if value="{{g.isSS}}" hint-placeholder-val="{{false}}">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; padding: 2px 6px 0">
+            <span style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: {{accent}}">Superseria A</span>
+            <span style="font-size: 12px; color: #A3A59B">A1 → A2, przerwa po A2</span>
+          </div>
+        </sc-if>
+        <sc-for list="{{g.items}}" as="ex" hint-placeholder-count="1">
+          <article style="background: #1A1B17; border: 1px solid #2A2C24; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 12px">
+            <div style="display: flex; gap: 12px; align-items: flex-start">
+              <div style="width: 44px; height: 44px; border-radius: 12px; background: #26281F; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-family: 'Space Grotesk', sans-serif; font-weight: 700; font-size: 15px; color: {{accent}}">{{ex.badge}}</div>
+              <div style="flex: 1; min-width: 0">
+                <h2 style="margin: 0; font-size: 17px; line-height: 22px; font-weight: 600">{{ex.name}}</h2>
+                <p style="margin: 3px 0 0; font-size: 13px; line-height: 18px; color: #A3A59B">{{ex.meta}}</p>
+              </div>
+              <div style="font-family: 'Space Grotesk', sans-serif; font-size: 14px; font-weight: 600; color: #A3A59B; padding-top: 2px">{{ex.progress}}</div>
+            </div>
+
+            <div style="display: flex; gap: 8px">
+              <button onClick="{{ex.openNotes}}" style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #2E3027; background: #22241D; color: #F2F2EE; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"></path></svg>
+                Notatki
+                <sc-if value="{{ex.hasNote}}" hint-placeholder-val="{{false}}"><span style="width: 7px; height: 7px; border-radius: 4px; background: {{accent}}"></span></sc-if>
+              </button>
+              <button onClick="{{ex.openHistory}}" style="height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid #2E3027; background: #22241D; color: #F2F2EE; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.7L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l3 2"></path></svg>
+                Historia
+              </button>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 4px">
+              <div style="display: grid; grid-template-columns: 44px 30px minmax(0, 1fr) minmax(0, 1fr) 58px; gap: 8px; align-items: center; padding: 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3A59B">
+                <span>Zalicz</span><span>Seria</span><span style="text-align: center">Powt.</span><span style="text-align: center">Kg</span><span style="text-align: center">RIR</span>
+              </div>
+              <sc-for list="{{ex.rows}}" as="row" hint-placeholder-count="3">
+                <div style="{{row.rowStyle}}">
+                  <button aria-label="{{row.checkLabel}}" aria-pressed="{{row.done}}" onClick="{{row.toggle}}" style="{{row.checkStyle}}">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+                  </button>
+                  <span style="{{row.labelStyle}}">{{row.label}}</span>
+                  <input aria-label="{{row.repsLabel}}" inputMode="numeric" value="{{row.reps}}" onChange="{{row.setReps}}" style="{{row.inputStyle}}">
+                  <input aria-label="{{row.kgLabel}}" inputMode="decimal" value="{{row.kg}}" onChange="{{row.setKg}}" style="{{row.inputStyle}}">
+                  <div title="RIR docelowe od trenera, bez edycji" style="display: flex; flex-direction: column; align-items: center; gap: 5px">
+                    <span style="font-family: 'Space Grotesk', sans-serif; font-size: 15px; font-weight: 600; color: {{row.rirColor}}">{{row.rirText}}</span>
+                    <div aria-hidden="true" style="display: flex; gap: 2px">
+                      <sc-for list="{{row.segs}}" as="sg" hint-placeholder-count="5"><span style="{{sg}}"></span></sc-for>
+                    </div>
+                  </div>
+                </div>
+              </sc-for>
+            </div>
+          </article>
+        </sc-for>
+      </section>
+    </sc-for>
+    <p style="margin: 4px 0 0; font-size: 12px; line-height: 17px; color: #8E9086; text-align: center">Szare liczby to podpowiedź z planu. Wpisz swoje albo od razu zalicz serię.</p>
+  </main>
+
+  <footer style="padding: 12px 16px 24px; border-top: 1px solid #22241D; background: #0E0F0C">
+    <button onClick="{{finish}}" style="width: 100%; height: 52px; border-radius: 14px; border: 1px solid #3A3D31; background: #1A1B17; color: #F2F2EE; font-size: 16px; font-weight: 600">Zakończ trening · {{doneCount}}/{{totalCount}} serii</button>
+  </footer>
+
+  <sc-if value="{{showNotes}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: flex; flex-direction: column; justify-content: flex-end">
+      <div style="background: #1A1B17; border-radius: 22px 22px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #3A3D31; align-self: center"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <h3 style="margin: 0; font-size: 18px; font-weight: 600">{{sheetTitle}}</h3>
+          <button onClick="{{closeSheet}}" style="height: 40px; padding: 0 14px; border-radius: 20px; border: none; background: {{accent}}; color: #0E0F0C; font-size: 14px; font-weight: 700">Gotowe</button>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <div style="font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3A59B">Wskazówki trenera</div>
+          <sc-for list="{{sheetCues}}" as="c" hint-placeholder-count="2">
+            <div style="display: flex; gap: 10px; font-size: 14px; line-height: 20px"><span style="color: {{accent}}">•</span><span>{{c}}</span></div>
+          </sc-for>
+        </div>
+        <div style="background: #24261F; border-radius: 12px; padding: 10px 12px; font-size: 14px; line-height: 20px">
+          <span style="color: #A3A59B">Do tego planu: </span>{{sheetPlanNote}}
+        </div>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #A3A59B">
+          Twoja notatka (zobaczy ją trener)
+          <textarea value="{{sheetNote}}" onChange="{{setNote}}" placeholder="np. ból w prawym ramieniu" rows="3" style="resize: none; border-radius: 12px; border: 1px solid #34362D; background: #121310; color: #F2F2EE; padding: 10px 12px; font-family: Inter, sans-serif; font-size: 16px; line-height: 22px; text-transform: none; letter-spacing: 0; font-weight: 400"></textarea>
+        </label>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{showHistory}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: flex; flex-direction: column; justify-content: flex-end">
+      <div style="background: #1A1B17; border-radius: 22px 22px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="width: 40px; height: 4px; border-radius: 2px; background: #3A3D31; align-self: center"></div>
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <h3 style="margin: 0; font-size: 18px; font-weight: 600">{{sheetTitle}}</h3>
+          <button onClick="{{closeSheet}}" style="height: 40px; padding: 0 14px; border-radius: 20px; border: none; background: {{accent}}; color: #0E0F0C; font-size: 14px; font-weight: 700">Gotowe</button>
+        </div>
+        <sc-for list="{{sheetHistory}}" as="h" hint-placeholder-count="2">
+          <div style="background: #24261F; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px">
+            <div style="display: flex; justify-content: space-between; font-size: 13px"><span style="font-weight: 600">{{h.date}}</span><span style="color: #A3A59B">{{h.tag}}</span></div>
+            <sc-for list="{{h.sets}}" as="hs" hint-placeholder-count="3">
+              <div style="display: flex; justify-content: space-between; font-family: 'Space Grotesk', sans-serif; font-size: 15px"><span style="color: #A3A59B">{{hs.n}}</span><span>{{hs.v}}</span><span style="color: #A3A59B">{{hs.rir}}</span></div>
+            </sc-for>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{finished}}" hint-placeholder-val="{{false}}">
+    <div style="position: absolute; inset: 0; background: #0E0F0C; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px; text-align: center">
+      <div style="font-size: 13px; font-weight: 700; letter-spacing: 0.12em; color: {{accent}}">TRENING ZAKOŃCZONY</div>
+      <div style="font-family: 'Space Grotesk', sans-serif; font-size: 64px; line-height: 64px; font-weight: 600">{{elapsedText}}</div>
+      <div style="font-size: 15px; color: #C9CBC0">Zaliczone serie: {{doneCount}} z {{totalCount}}</div>
+      <button onClick="{{unfinish}}" style="margin-top: 12px; height: 48px; padding: 0 22px; border-radius: 14px; border: 1px solid #3A3D31; background: #1A1B17; color: #F2F2EE; font-size: 15px; font-weight: 600">Wróć do treningu</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#4FE0B5","options":["#4FE0B5","#C8F03C","#FF7A2F","#7B9CFF"]},"$preview":{"width":390,"height":844}}'>
+const EX = [
+  { id: 'sq', badge: '1', name: 'Przysiad ze sztangą', equip: 'Sztanga', sets: 3, reps: '6–8', rir: '2', rirN: 2, rest: 150, tempo: '3-1-1',
+    warmup: [{ reps: 8, kg: '40' }, { reps: 5, kg: '55' }], sugg: { reps: 8, kg: '70' },
+    cues: ['Kolana w linii stóp, nie uciekają do środka.', 'Zejdź co najmniej do równoległej.'], planNote: 'W tym tygodniu bez pasa.',
+    history: [{ date: '11 grudnia', tag: 'Tydzień 0 · Dzień A', sets: [['1', '70 kg × 7', 'RIR 2'], ['2', '70 kg × 6', 'RIR 2'], ['3', '70 kg × 6', 'RIR 1']] },
+              { date: '4 grudnia', tag: 'Wprowadzenie', sets: [['1', '67,5 kg × 8', 'RIR 2'], ['2', '67,5 kg × 7', 'RIR 2'], ['3', '67,5 kg × 6', 'RIR 1']] }] },
+  { id: 'a1', badge: 'A1', ss: true, name: 'Wyciskanie hantli na ławce skośnej', equip: 'Hantle', sets: 3, reps: '8–12', rir: '2', rirN: 2, rest: 90, tempo: '2-0-1',
+    warmup: [{ reps: 10, kg: '12' }], sugg: { reps: 10, kg: '24' },
+    cues: ['Łopatki ściągnięte, stopy mocno w podłodze.', 'Ławka na 30°.'], planNote: 'Jeśli bark daje znać, zejdź do 22 kg.',
+    history: [{ date: '11 grudnia', tag: 'Tydzień 0 · Dzień A', sets: [['1', '22 kg × 12', 'RIR 2'], ['2', '22 kg × 11', 'RIR 2'], ['3', '22 kg × 10', 'RIR 1']] }] },
+  { id: 'a2', badge: 'A2', ss: true, name: 'Wiosłowanie hantlem w opadzie', equip: 'Hantle', sets: 3, reps: '8–12', rir: '1–2', rirN: 1, rest: 90, tempo: '',
+    warmup: [], sugg: { reps: 10, kg: '28' },
+    cues: ['Ciągnij łokciem do biodra, nie do barku.'], planNote: 'Bez szarpania, pełny zakres.',
+    history: [{ date: '11 grudnia', tag: 'Tydzień 0 · Dzień A', sets: [['1', '26 kg × 12', 'RIR 2'], ['2', '26 kg × 12', 'RIR 1'], ['3', '26 kg × 11', 'RIR 1']] }] },
+  { id: 'ke', badge: '3', name: 'Wyprost kolan na maszynie', equip: 'Maszyna', sets: 3, reps: '12–15', rir: '1', rirN: 1, rest: 60, tempo: '2-1-1',
+    warmup: [], sugg: { reps: 12, kg: '80' },
+    cues: ['Pauza 1 s w pełnym wyproście.'], planNote: 'Ostatnia seria do RIR 0, jeśli czujesz się dobrze.',
+    history: [{ date: '11 grudnia', tag: 'Tydzień 0 · Dzień A', sets: [['1', '75 kg × 12', 'RIR 1'], ['2', '80 kg × 12', 'RIR 1'], ['3', '85 kg × 12', 'RIR 0']] }] },
+];
+const BY_ID = {}; EX.forEach((e) => { BY_ID[e.id] = e; });
+const SEG = ['#6FD08C', '#B5E05A', '#E8C547', '#F0954A', '#EE5D4B'];
+const SEG_EMPTY = '#34362D';
+
+function rowsOf(ex) {
+  const out = [];
+  ex.warmup.forEach((w, i) => out.push({ kind: 'warm', label: 'R' + (i + 1), reps: w.reps, kg: w.kg }));
+  for (let i = 0; i < ex.sets; i++) out.push({ kind: 'work', label: String(i + 1), reps: ex.sugg.reps, kg: ex.sugg.kg });
+  return out;
+}
+function tint(hex, a) {
+  const n = parseInt(String(hex).replace('#', ''), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + a + ')';
+}
+function fmt(sec) {
+  sec = Math.max(0, Math.ceil(sec));
+  const m = Math.floor(sec / 60); const s = sec % 60;
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+class Component extends DCLogic {
+  constructor(...args) {
+    super(...args);
+    const sets = {};
+    EX.forEach((ex) => rowsOf(ex).forEach((r, i) => {
+      sets[ex.id + '-' + i] = { reps: String(r.reps), kg: r.kg, done: false, touched: false };
+    }));
+    sets['sq-0'].done = true; sets['sq-1'].done = true;
+    sets['sq-2'] = { reps: '7', kg: '70', done: true, touched: true };
+    const now = Date.now();
+    this.state = { sets, rest: { endsAt: now + 118000, total: 150, exId: 'sq' }, lastExId: 'sq', sheet: null, notes: {}, startedAt: now - (14 * 60 + 32) * 1000, finished: false, now };
+  }
+  componentDidMount() {
+    this._t = setInterval(() => this.setState({ now: Date.now() }), 500);
+  }
+  componentWillUnmount() { clearInterval(this._t); }
+
+  toggle(exId, i) {
+    const k = exId + '-' + i;
+    const cur = this.state.sets[k];
+    const done = !cur.done;
+    const sets = { ...this.state.sets, [k]: { ...cur, done, touched: true } };
+    this.setState(done ? { sets, lastExId: exId } : { sets });
+  }
+  restEx() {
+    if (this.state.lastExId) return BY_ID[this.state.lastExId];
+    const firstOpen = EX.find((ex) => rowsOf(ex).some((r, i) => !this.state.sets[ex.id + '-' + i].done));
+    return firstOpen || EX[0];
+  }
+  startRest() {
+    const ex = this.restEx();
+    this._buzzed = false;
+    this.setState({ rest: { endsAt: Date.now() + ex.rest * 1000, total: ex.rest, exId: ex.id } });
+  }
+  setField(exId, i, field, value) {
+    const k = exId + '-' + i;
+    this.setState({ sets: { ...this.state.sets, [k]: { ...this.state.sets[k], [field]: value, touched: true } } });
+  }
+  adjust(d) {
+    const r = this.state.rest; if (!r) return;
+    this.setState({ rest: { endsAt: r.endsAt + d * 1000, total: Math.max(15, r.total + d) } });
+  }
+
+  renderVals() {
+    const accent = this.props.accent ?? '#4FE0B5';
+    const st = this.state;
+    const now = st.now;
+    let doneCount = 0; let totalCount = 0;
+    let next = null;
+    const exView = {};
+    const segments = [];
+
+    EX.forEach((ex) => {
+      const rows = rowsOf(ex);
+      let workDone = 0;
+      const rowViews = rows.map((r, i) => {
+        const s = st.sets[ex.id + '-' + i];
+        const warm = r.kind === 'warm';
+        if (!warm) { totalCount++; if (s.done) { doneCount++; workDone++; } }
+        if (!s.done && !next) next = { ex, r, s };
+        const filled = warm ? 0 : 5 - Math.min(4, ex.rirN);
+        return {
+          label: r.label, done: s.done, reps: s.reps, kg: s.kg,
+          checkLabel: (s.done ? 'Cofnij zaliczenie: ' : 'Zalicz serię ') + r.label + ', ' + ex.name,
+          repsLabel: 'Powtórzenia, seria ' + r.label, kgLabel: 'Ciężar w kg, seria ' + r.label,
+          toggle: () => this.toggle(ex.id, i),
+          setReps: (e) => this.setField(ex.id, i, 'reps', e.target.value),
+          setKg: (e) => this.setField(ex.id, i, 'kg', e.target.value),
+          rirText: warm ? '–' : ex.rir,
+          rirColor: warm ? '#6C6E64' : '#F2F2EE',
+          segs: SEG.map((c, j) => 'width: 8px; height: 4px; border-radius: 2px; background: ' + (j < filled ? c : SEG_EMPTY)),
+          rowStyle: 'display: grid; grid-template-columns: 44px 30px minmax(0, 1fr) minmax(0, 1fr) 58px; gap: 8px; align-items: center; padding: 5px 6px; border-radius: 12px; background: ' + (s.done ? tint(accent, 0.1) : 'transparent'),
+          checkStyle: 'width: 40px; height: 40px; border-radius: 20px; display: flex; align-items: center; justify-content: center; ' + (s.done ? 'border: none; background: ' + accent + '; color: #0E0F0C' : 'border: 1.5px solid #4A4D3F; background: transparent; color: #5A5D50'),
+          labelStyle: 'font-family: Space Grotesk, sans-serif; font-size: 15px; font-weight: 600; color: ' + (warm ? '#E8C547' : '#F2F2EE'),
+          inputStyle: 'width: 100%; box-sizing: border-box; height: 44px; border-radius: 10px; border: 1px solid ' + (s.done ? 'transparent' : '#34362D') + '; background: ' + (s.done ? 'transparent' : '#121310') + '; text-align: center; font-family: Space Grotesk, sans-serif; font-size: 17px; font-weight: 600; color: ' + (s.touched || s.done ? '#F2F2EE' : '#7E8175'),
+        };
+      });
+      const partial = workDone > 0 && workDone < ex.sets;
+      segments.push({ style: 'flex: 1; height: 4px; border-radius: 2px; background: ' + (workDone === ex.sets ? accent : partial ? tint(accent, 0.45) : '#26281F') });
+      const meta = [ex.equip, ex.sets + ' serie', ex.reps + ' powt.', 'RIR ' + ex.rir, 'przerwa ' + ex.rest + ' s'];
+      if (ex.tempo) meta.push('tempo ' + ex.tempo);
+      exView[ex.id] = {
+        badge: ex.badge, name: ex.name, meta: meta.join(' · '), progress: workDone + '/' + ex.sets, rows: rowViews,
+        hasNote: !!(st.notes[ex.id] && st.notes[ex.id].trim()),
+        openNotes: () => this.setState({ sheet: { type: 'notes', exId: ex.id } }),
+        openHistory: () => this.setState({ sheet: { type: 'history', exId: ex.id } }),
+      };
+    });
+
+    const groups = [
+      { isSS: false, wrapStyle: 'display: flex; flex-direction: column', items: [exView.sq] },
+      { isSS: true, wrapStyle: 'display: flex; flex-direction: column; gap: 10px; padding: 10px; border: 1.5px dashed #4A4D3F; border-radius: 24px', items: [exView.a1, exView.a2] },
+      { isSS: false, wrapStyle: 'display: flex; flex-direction: column', items: [exView.ke] },
+    ];
+
+    const elapsedText = fmt((now - st.startedAt) / 1000);
+    const r = st.rest;
+    const remaining = r ? (r.endsAt - now) / 1000 : 0;
+    const resting = !!r;
+    const restOver = resting && remaining <= 0;
+    if (restOver && !this._buzzed) { this._buzzed = true; try { navigator.vibrate && navigator.vibrate([200, 100, 200]); } catch (e) {} }
+    const pct = r ? Math.max(0, Math.min(100, (remaining / r.total) * 100)) : 0;
+
+    const restFor = r ? BY_ID[r.exId] : this.restEx();
+    const nextText = next
+      ? 'Teraz: ' + next.ex.name + ' · ' + (next.r.kind === 'warm' ? 'rozgrzewka ' : 'seria ') + next.r.label + ' · ' + next.s.kg + ' kg × ' + next.s.reps
+      : 'Wszystkie serie zaliczone. Możesz kończyć.';
+
+    const sh = st.sheet; const shEx = sh ? BY_ID[sh.exId] : null;
+
+    return {
+      accent, accentTint: tint(accent, 0.08),
+      groups, segments, doneCount, totalCount, elapsedText, nextText,
+      headerSub: 'trening ' + elapsedText,
+      restIdle: !resting, restOver, restRunning: resting && !restOver,
+      restForName: restFor.name.split(' ')[0].toUpperCase(),
+      restSuggestText: fmt(this.restEx().rest),
+      restText: fmt(remaining),
+      restBarStyle: 'height: 4px; border-radius: 2px; background: ' + accent + '; width: ' + pct + '%',
+      minus15: () => this.adjust(-15), plus15: () => this.adjust(15),
+      startRest: () => this.startRest(),
+      stopRest: () => this.setState({ rest: null }),
+      finish: () => this.setState({ finished: true }),
+      unfinish: () => this.setState({ finished: false }),
+      finished: st.finished,
+      showNotes: !!sh && sh.type === 'notes', showHistory: !!sh && sh.type === 'history',
+      sheetTitle: shEx ? shEx.name : '',
+      sheetCues: shEx ? shEx.cues : [],
+      sheetPlanNote: shEx ? shEx.planNote : '',
+      sheetNote: shEx ? (st.notes[shEx.id] || '') : '',
+      setNote: (e) => this.setState({ notes: { ...st.notes, [sh.exId]: e.target.value } }),
+      sheetHistory: shEx ? shEx.history.map((h) => ({ date: h.date, tag: h.tag, sets: h.sets.map((x) => ({ n: 'Seria ' + x[0], v: x[1], rir: x[2] })) })) : [],
+      closeSheet: () => this.setState({ sheet: null }),
+    };
+  }
+}
+</script>
+</body>
+</html>

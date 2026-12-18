@@ -101,6 +101,7 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Zakres:** logowanie serii w aplikacjach treningowych (Strong, Hevy, Fitbod itp.), timer przerwy, lista ćwiczeń w dniu, edytor planu po stronie trenera, onboarding/zaproszenie.
 - **Rezultat:** kolekcja w Mobbin + `docs/ui-references.md` (ekran → 2–3 referencje → co bierzemy, czego unikamy) + lista ekranów MVP z ich stanami (pusty, w trakcie, offline, błąd).
 - **Kryterium:** każdy ekran z kroków 3, 5, 8 i 9 ma przynajmniej jedną referencję.
+- **Stan (2026-12-18):** ekran treningu i timer mają referencje i klikalny prototyp; kolor wiodący to mięta `#4FE0B5`. Szczegóły, tokeny theme i link do prototypu: `docs/ui-references.md`.
 
 ### Krok 1: Bootstrap repozytorium
 - **Cel:** szkielet projektu, na którym pracują kolejne agenty.
@@ -163,9 +164,11 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Kryterium:** cały dzień A da się przejść na telefonie, a dane trafiają do Dexie i synchronizują się.
 
 ### Krok 9: Timer przerwy
-- **Cel:** timer uruchamiany automatycznie po zapisie serii.
-- **Zakres:** czas z `rest_s` (w superserii timer startuje po ostatnim ćwiczeniu grupy), liczenie od znacznika czasu (`endsAt`), a nie przez `setInterval`, żeby timer przetrwał zablokowanie ekranu i przełączenie aplikacji, +/−15 s, pominięcie, wibracja i dźwięk na koniec, Wake Lock API w trakcie treningu, pływający mini-timer widoczny na całym ekranie treningu.
-- **Kryterium:** po zablokowaniu telefonu na 60 s timer pokazuje poprawny pozostały czas.
+- **Cel:** timer przerwy uruchamiany ręcznie przez podopiecznego. Zapis serii nie uruchamia go automatycznie.
+- **Flow:** podopieczny widzi, którą serię robi teraz → wykonuje ją → sam uruchamia przerwę klikiem w timer. Sugerowany czas pochodzi z `rest_s` ćwiczenia. W trakcie może dodać lub odjąć 15 s albo zakończyć przerwę wcześniej. Po końcu przerwy timer pokazuje „koniec przerwy” i niczego nie uruchamia. Nowa przerwa startuje dopiero po kolejnym kliknięciu.
+- **Zakres:** sugerowany czas z `rest_s` (w superserii przerwa wypada po ostatnim ćwiczeniu grupy), liczenie od znacznika czasu (`endsAt`), a nie przez `setInterval`, żeby timer przetrwał zablokowanie ekranu i przełączenie aplikacji, +/−15 s, „Zakończ wcześniej”, wibracja i dźwięk na koniec, Wake Lock API w trakcie treningu, timer przypięty u góry ekranu treningu (układ z prototypu z kroku 0).
+- **Do decyzji:** z którego ćwiczenia brać sugerowany czas przerwy. W prototypie jest to ćwiczenie ostatnio zaliczonej serii; alternatywa to ćwiczenie z bieżącej serii („Teraz: …”).
+- **Kryterium:** po zablokowaniu telefonu na 60 s timer pokazuje poprawny pozostały czas, a po końcu przerwy nie startuje nowy timer bez kliknięcia.
 
 ### Krok 9b: Widok trenera: treningi podopiecznego
 - **Cel:** trener widzi, jak podopieczny realizuje plan.
@@ -228,3 +231,8 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 | 2026-12-17 | Model danych v2: typ obciążenia, serie rozgrzewkowe, zamiany/pominięcia, snapshot wytycznych, uwagi dwupoziomowe. |
 | 2026-12-17 | Trzecia rola: admin prowadzi wspólną bibliotekę bazową; trener ma nadpisania uwag i własne ćwiczenia; podopieczny nie dodaje ćwiczeń. |
 | 2026-12-17 | Trener ma wgląd (odczyt) w treningi, serie i notatki podopiecznych; nowy krok 9b. |
+| 2026-12-18 | Timer przerwy uruchamiany ręcznie klikiem (sugerowany czas z `rest_s`), z opcją „Zakończ wcześniej”; po końcu przerwy nic nie startuje samo. Zastępuje automatyczny start po zapisie serii. |
+| 2026-12-18 | Kolor wiodący aplikacji: mięta `#4FE0B5` na ciemnym tle (limonka odrzucona jako zbyt bliska Ladderowi). Tokeny theme w `docs/ui-references.md`. |
+
+MVP makieta na https://claude.ai/artifact/FVjuLJVkdMSWdeX1Xqi6YQ?sk=bZf3U0myt8km2N-jQxSCRA#play-15dd8cd198dd
+Sugerowana ladder https://mobbin.com/screens/3daed3ec-2832-48af-9f73-0aab0d428f51?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp
