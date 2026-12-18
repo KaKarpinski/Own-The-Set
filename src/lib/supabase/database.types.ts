@@ -303,7 +303,7 @@ export type Database = {
           created_at: string;
           display_name: string;
           id: string;
-          role: Database["public"]["Enums"]["user_role"];
+          role: Database["public"]["Enums"]["user_role"] | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -312,7 +312,7 @@ export type Database = {
           created_at?: string;
           display_name?: string;
           id: string;
-          role?: Database["public"]["Enums"]["user_role"];
+          role?: Database["public"]["Enums"]["user_role"] | null;
           updated_at?: string;
         };
         Update: {
@@ -320,7 +320,7 @@ export type Database = {
           created_at?: string;
           display_name?: string;
           id?: string;
-          role?: Database["public"]["Enums"]["user_role"];
+          role?: Database["public"]["Enums"]["user_role"] | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -648,7 +648,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      choose_role: {
+        Args: { p_role: Database["public"]["Enums"]["user_role"] };
+        Returns: Database["public"]["Enums"]["user_role"];
+      };
     };
     Enums: {
       load_type: "weight_total" | "weight_per_hand" | "bodyweight" | "bodyweight_plus" | "time";

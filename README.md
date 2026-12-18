@@ -50,7 +50,7 @@ Po każdej zmianie migracji: `pnpm db:reset && pnpm db:types && pnpm db:test`, a
 
 Schemat MVP: `supabase/migrations/` (tabele z sekcji 3 planu). Każda tabela ma RLS; funkcje pomocnicze polityk są w schemacie `private`, którego API nie wystawia. Rola `anon` nie ma dostępu do żadnej tabeli.
 
-- Profil (`profiles`) powstaje triggerem przy rejestracji. Rola z `raw_user_meta_data.role`: `trainer` albo `athlete` (domyślnie). Admina nadajemy ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
+- Profil (`profiles`) powstaje triggerem przy rejestracji, bez roli (`role = NULL`). Przy pierwszym logowaniu użytkownik wybiera rolę raz, przez RPC `choose_role('trainer' | 'athlete')`. Konto bez roli nie może niczego zapisać. Zmiana roli później i nadanie admina tylko ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
 - Uprawnienia trenera do podopiecznego daje tylko relacja `trainer_athletes` ze statusem `active`.
 - Seed (`supabase/seed.sql`): sprzęt ze skokami ciężaru, wstępna biblioteka bazowa ćwiczeń i systemowa reguła progresji.
 

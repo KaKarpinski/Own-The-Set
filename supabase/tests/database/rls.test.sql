@@ -4,7 +4,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(51);
+select plan(63);
 
 -- ---------------------------------------------------------------------------
 -- Pomocnicze: podszywanie się pod zalogowanego użytkownika
@@ -32,16 +32,21 @@ grant execute on function tests.act_as(uuid) to anon, authenticated;
 --   trener T2 ↔ podopieczny P2 (active)
 -- ---------------------------------------------------------------------------
 
+--   N1, N2: świeże konta bez roli (N2 próbuje przemycić rolę w metadanych)
 insert into auth.users (id, email, raw_user_meta_data) values
   ('aaaaaaaa-0000-4000-8000-000000000000', 'admin@test.local', '{}'),
-  ('11111111-0000-4000-8000-000000000000', 't1@test.local', '{"role": "trainer"}'),
-  ('22222222-0000-4000-8000-000000000000', 't2@test.local', '{"role": "trainer"}'),
-  ('33333333-0000-4000-8000-000000000001', 'p1@test.local', '{"role": "athlete"}'),
+  ('11111111-0000-4000-8000-000000000000', 't1@test.local', '{}'),
+  ('22222222-0000-4000-8000-000000000000', 't2@test.local', '{}'),
+  ('33333333-0000-4000-8000-000000000001', 'p1@test.local', '{}'),
   ('33333333-0000-4000-8000-000000000002', 'p2@test.local', '{}'),
   ('33333333-0000-4000-8000-000000000003', 'p3@test.local', '{}'),
-  ('99999999-0000-4000-8000-000000000000', 'sneaky@test.local', '{"role": "admin"}');
+  ('44444444-0000-4000-8000-000000000001', 'nowy@test.local', '{"full_name": "Jan Nowy"}'),
+  ('44444444-0000-4000-8000-000000000002', 'sneaky@test.local', '{"role": "admin"}');
 
 update public.profiles set role = 'admin' where id = 'aaaaaaaa-0000-4000-8000-000000000000';
+update public.profiles set role = 'trainer'
+  where id in ('11111111-0000-4000-8000-000000000000', '22222222-0000-4000-8000-000000000000');
+update public.profiles set role = 'athlete' where id::text like '33333333-%';
 
 insert into public.trainer_athletes (trainer_id, athlete_id, status) values
   ('11111111-0000-4000-8000-000000000000', '33333333-0000-4000-8000-000000000001', 'active'),
@@ -110,15 +115,82 @@ insert into public.set_logs (id, workout_exercise_id, set_no, weight_kg, reps, r
 -- ---------------------------------------------------------------------------
 
 select is(
-  (select role from public.profiles where id = '99999999-0000-4000-8000-000000000000'),
-  'athlete'::public.user_role,
-  'rejestracja: role=admin w metadanych daje zwykłego podopiecznego'
+  (select role from public.profiles where id = '44444444-0000-4000-8000-000000000001'),
+  null,
+  'rejestracja: nowe konto nie ma roli'
 );
 select is(
-  (select role from public.profiles where id = '11111111-0000-4000-8000-000000000000'),
-  'trainer'::public.user_role,
-  'rejestracja: role=trainer w metadanych daje trenera'
+  (select display_name from public.profiles where id = '44444444-0000-4000-8000-000000000001'),
+  'Jan Nowy',
+  'rejestracja: nazwa z full_name (Google)'
 );
+select is(
+  (select role from public.profiles where id = '44444444-0000-4000-8000-000000000002'),
+  null,
+  'rejestracja: rola z metadanych jest ignorowana'
+);
+
+-- ---------------------------------------------------------------------------
+-- Wybór roli przy pierwszym logowaniu i konto bez roli
+-- ---------------------------------------------------------------------------
+
+set local role anon;
+select throws_ok(
+  $$ select public.choose_role('trainer') $$, '42501', null,
+  'anon: nie może wybrać roli'
+);
+reset role;
+
+select tests.act_as('44444444-0000-4000-8000-000000000002');
+select throws_ok(
+  $$ insert into public.workouts (athlete_id) values ('44444444-0000-4000-8000-000000000002') $$,
+  '42501', null,
+  'bez roli: nie może zapisać treningu'
+);
+select throws_ok(
+  $$ insert into public.exercises (owner_trainer_id, name)
+     values ('44444444-0000-4000-8000-000000000002', 'x') $$,
+  '42501', null,
+  'bez roli: nie może dodać ćwiczenia'
+);
+select throws_ok(
+  $$ select public.choose_role('admin') $$, '22023', null,
+  'wybór roli: nie można wybrać admina'
+);
+select is(
+  public.choose_role('athlete'), 'athlete'::public.user_role,
+  'wybór roli: podopieczny'
+);
+select throws_ok(
+  $$ select public.choose_role('trainer') $$, 'P0001', null,
+  'wybór roli: drugi raz się nie da'
+);
+select lives_ok(
+  $$ insert into public.workouts (athlete_id) values ('44444444-0000-4000-8000-000000000002') $$,
+  'po wyborze roli podopieczny zapisuje trening'
+);
+reset role;
+
+select tests.act_as('44444444-0000-4000-8000-000000000001');
+select is(
+  public.choose_role('trainer'), 'trainer'::public.user_role,
+  'wybór roli: trener'
+);
+select lives_ok(
+  $$ insert into public.exercises (owner_trainer_id, name)
+     values ('44444444-0000-4000-8000-000000000001', 'Ćwiczenie nowego trenera') $$,
+  'po wyborze roli trener dodaje własne ćwiczenie'
+);
+select throws_ok(
+  $$ insert into public.workouts (athlete_id) values ('44444444-0000-4000-8000-000000000001') $$,
+  '42501', null,
+  'trener nie zapisuje treningów jako podopieczny'
+);
+select is_empty(
+  $$ select 1 from public.workouts $$,
+  'nowy trener bez podopiecznych nie widzi żadnych treningów'
+);
+reset role;
 
 -- ---------------------------------------------------------------------------
 -- Anonim
