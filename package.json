@@ -18,6 +18,8 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:env": "node scripts/env-local.mjs",
+    "db:test": "supabase test db",
+    "db:lint": "supabase db lint --schema public,private --fail-on warning",
     "db:types": "supabase gen types typescript --local > src/lib/supabase/database.types.ts && prettier --write src/lib/supabase/database.types.ts",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test"
   },

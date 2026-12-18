@@ -41,8 +41,18 @@ Lokalne usługi: API `http://127.0.0.1:54321`, Studio `http://127.0.0.1:54323`, 
 | `pnpm db:start` / `stop` / `reset` | lokalny Supabase; `reset` odtwarza bazę z `supabase/migrations` i seeda    |
 | `pnpm db:env`                      | zapisuje dane lokalnego Supabase do `.env.local`                           |
 | `pnpm db:types`                    | generuje typy TS z lokalnej bazy do `src/lib/supabase/database.types.ts`   |
+| `pnpm db:test`                     | testy RLS w pgTAP (`supabase/tests/database/`)                             |
+| `pnpm db:lint`                     | linter funkcji SQL (schematy `public` i `private`)                         |
 
-Po każdej zmianie migracji: `pnpm db:reset && pnpm db:types`, a wygenerowane typy commitujemy.
+Po każdej zmianie migracji: `pnpm db:reset && pnpm db:types && pnpm db:test`, a wygenerowane typy commitujemy (CI sprawdza, czy są aktualne). Nowa migracja: `pnpm exec supabase migration new <nazwa>`.
+
+## Baza danych
+
+Schemat MVP: `supabase/migrations/` (tabele z sekcji 3 planu). Każda tabela ma RLS; funkcje pomocnicze polityk są w schemacie `private`, którego API nie wystawia. Rola `anon` nie ma dostępu do żadnej tabeli.
+
+- Profil (`profiles`) powstaje triggerem przy rejestracji. Rola z `raw_user_meta_data.role`: `trainer` albo `athlete` (domyślnie). Admina nadajemy ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
+- Uprawnienia trenera do podopiecznego daje tylko relacja `trainer_athletes` ze statusem `active`.
+- Seed (`supabase/seed.sql`): sprzęt ze skokami ciężaru, wstępna biblioteka bazowa ćwiczeń i systemowa reguła progresji.
 
 ## Struktura
 
@@ -61,4 +71,10 @@ Tylko ciemny motyw, kolor wiodący mięta `#4FE0B5` (`bg-primary`). Tokeny w `sr
 
 ## CI
 
-GitHub Actions (`.github/workflows/ci.yml`): lint, format, typecheck, Vitest oraz build + Playwright (Chromium). CI nie uruchamia Supabase; testy na bazie (RLS) dojdą w kroku 2.
+GitHub Actions (`.github/workflows/ci.yml`), trzy joby:
+
+- `Lint, format, typecheck, test`
+- `Database (migracje, RLS, typy)`: sam Postgres z Supabase CLI, `db:lint`, `db:test` i kontrola aktualności typów
+- `Build + E2E (Playwright)`: Chromium, bez bazy
+
+Wszystkie trzy powinny być wymagane w rulesecie gałęzi `main`.

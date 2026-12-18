@@ -30,6 +30,26 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+  db:
+    name: Database (migracje, RLS, typy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: corepack enable pnpm
+      - run: pnpm install --frozen-lockfile
+      # Sam Postgres z migracjami i seedem (bez Auth/Studio itd.), wystarczy do testów RLS.
+      - run: pnpm exec supabase db start
+      - run: pnpm db:lint
+      - run: pnpm db:test
+      - name: Typy TS zgodne z migracjami
+        run: |
+          pnpm db:types
+          git diff --exit-code src/lib/supabase/database.types.ts \
+            || (echo "::error::database.types.ts jest nieaktualny, uruchom pnpm db:types" && exit 1)
+
   e2e:
     name: Build + E2E (Playwright)
     runs-on: ubuntu-latest
