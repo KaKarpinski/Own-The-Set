@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Browser, type Page } from "@playwright/test";
 
 // Local Supabase sends auth emails to Mailpit; its API lets tests read the sign-in code.
 const MAILPIT_URL = process.env.MAILPIT_URL ?? "http://127.0.0.1:54324";
@@ -43,4 +43,36 @@ export async function signInWithEmailCode(page: Page, email: string) {
   const code = await readSignInCode(email, sentAt);
   await page.getByLabel("Kod z e-maila").fill(code);
   await page.getByRole("button", { name: "Zaloguj się" }).click();
+}
+
+/** Creates a fresh account with an emailed code and picks its role on /onboarding. */
+export async function signUpAs(page: Page, role: "Trenerem" | "Podopiecznym", prefix: string) {
+  await page.goto("/login");
+  await signInWithEmailCode(page, uniqueEmail(prefix));
+  await expect(page).toHaveURL(/\/onboarding$/);
+  await page.getByRole("button", { name: new RegExp(role) }).click();
+  await expect(page).toHaveURL(role === "Trenerem" ? /\/trainer$/ : /\/app$/);
+}
+
+/**
+ * Signs up a trainer and an athlete in two browser contexts and links them through an invite.
+ * Returns both pages; the trainer ends on /trainer, the athlete on /app.
+ */
+export async function trainerWithAthlete(browser: Browser, prefix: string) {
+  const trainerContext = await browser.newContext();
+  const trainer = await trainerContext.newPage();
+  await signUpAs(trainer, "Trenerem", `${prefix}-trainer`);
+  await trainer.getByRole("button", { name: "Utwórz link zaproszenia" }).click();
+  const inviteUrl = await trainer.getByRole("textbox", { name: "Link zaproszenia" }).inputValue();
+
+  const athleteEmail = uniqueEmail(`${prefix}-athlete`);
+  const athleteContext = await browser.newContext();
+  const athlete = await athleteContext.newPage();
+  await athlete.goto(new URL(inviteUrl).pathname);
+  await athlete.getByRole("link", { name: "Zaloguj się i dołącz" }).click();
+  await signInWithEmailCode(athlete, athleteEmail);
+  await athlete.getByRole("button", { name: /^Dołącz do:/ }).click();
+  await expect(athlete).toHaveURL(/\/app$/);
+
+  return { trainer, athlete, athleteName: athleteEmail.split("@")[0] };
 }

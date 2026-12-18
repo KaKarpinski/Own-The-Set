@@ -699,6 +699,17 @@ export type Database = {
         Args: { p_role: Database["public"]["Enums"]["user_role"] };
         Returns: Database["public"]["Enums"]["user_role"];
       };
+      create_plan: {
+        Args: {
+          p_athlete_id: string;
+          p_day_labels: string[];
+          p_name: string;
+          p_starts_on?: string;
+          p_weeks: number;
+        };
+        Returns: string;
+      };
+      duplicate_plan_week: { Args: { p_week_id: string }; Returns: number };
       get_invite: {
         Args: { p_token: string };
         Returns: {
@@ -706,6 +717,7 @@ export type Database = {
           trainer_name: string;
         }[];
       };
+      save_plan_day: { Args: { p_day_id: string; p_items: Json }; Returns: undefined };
     };
     Enums: {
       load_type: "weight_total" | "weight_per_hand" | "bodyweight" | "bodyweight_plus" | "time";
