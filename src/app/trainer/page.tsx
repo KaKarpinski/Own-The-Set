@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
-import { ChevronRight, ClipboardList, Dumbbell } from "lucide-react";
+import { ChevronRight, ClipboardList, Dumbbell, TrendingUp } from "lucide-react";
 import { AppHeader, Card, PageShell, PageSkeleton } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
@@ -64,6 +64,12 @@ async function TrainerHome() {
             icon={<Dumbbell aria-hidden className="size-5" />}
             title="Biblioteka ćwiczeń"
             description="Ćwiczenia bazowe i Twoje własne"
+          />
+          <ToolLink
+            href="/trainer/rules"
+            icon={<TrendingUp aria-hidden className="size-5" />}
+            title="Reguły progresji"
+            description="Jak aplikacja podpowiada ciężar podopiecznym"
           />
         </ul>
       </nav>
@@ -139,7 +145,7 @@ function ToolLink({
   title,
   description,
 }: {
-  href: "/trainer/plans" | "/trainer/exercises";
+  href: "/trainer/plans" | "/trainer/exercises" | "/trainer/rules";
   icon: ReactNode;
   title: string;
   description: string;
