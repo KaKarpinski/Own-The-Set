@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Pencil } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
@@ -120,7 +121,7 @@ async function Plan({ params, searchParams }: Props) {
 
           <div className="flex flex-col gap-4" data-testid="week-days">
             {current.days.map((day) => (
-              <DayCard key={day.id} day={day} />
+              <DayCard key={day.id} day={day} href={`/trainer/plans/${plan.id}/days/${day.id}`} />
             ))}
           </div>
         </>
@@ -131,8 +132,8 @@ async function Plan({ params, searchParams }: Props) {
   );
 }
 
-/** Read-only summary of one day; the day editor comes in step 5.4. */
-function DayCard({ day }: { day: PlanDay }) {
+/** Summary of one day with a link to its editor. */
+function DayCard({ day, href }: { day: PlanDay; href: string }) {
   const badges = prescriptionBadges(day.prescriptions);
   const rows = day.prescriptions.map((p, i) => ({ ...p, badge: badges[i] }));
 
@@ -166,6 +167,14 @@ function DayCard({ day }: { day: PlanDay }) {
       ) : (
         <p className="text-sm text-muted-foreground">Brak ćwiczeń.</p>
       )}
+      <Link
+        href={href}
+        aria-label={`Edytuj dzień ${day.label}`}
+        className="mt-1 inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-input bg-secondary px-4 text-sm font-medium transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <Pencil aria-hidden className="size-4" />
+        Edytuj dzień
+      </Link>
     </Card>
   );
 }

@@ -1,5 +1,7 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
+import type { LoadType } from "@/lib/exercises/library";
+import type { PrescriptionValues } from "./day";
 import type { PlanStatus, PrescriptionSummaryInput } from "./format";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -153,4 +155,88 @@ export async function loadActivePlanNames(
     .eq("status", "active");
   if (error) throw error;
   return data.map((p) => ({ id: p.id, name: p.name, athleteId: p.athlete_id }));
+}
+
+/** One exercise of the day in the editor; `key` stays stable while the trainer reorders. */
+export type DayEditorItem = {
+  key: string;
+  id: string | null;
+  exerciseId: string;
+  name: string;
+  subtitle: string;
+  loadType: LoadType;
+  supersetGroup: string | null;
+  values: PrescriptionValues;
+};
+
+export type PlanDayDetail = {
+  id: string;
+  label: string;
+  weekNo: number;
+  planId: string;
+  planName: string;
+  items: DayEditorItem[];
+};
+
+/** A day of the trainer's plan with its prescriptions in order; null if not theirs. */
+export async function loadPlanDay(
+  supabase: Supabase,
+  trainerId: string,
+  planId: string,
+  dayId: string,
+): Promise<PlanDayDetail | null> {
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(planId) || !uuid.test(dayId)) return null;
+  const { data, error } = await supabase
+    .from("plan_days")
+    .select(
+      `id, label,
+       week:plan_weeks!inner(week_no, plan:plans!inner(id, name, trainer_id)),
+       prescriptions(id, position, superset_group, sets, rep_min, rep_max, duration_s, rir_min,
+         rir_max, rest_s, tempo, target_weight_kg, notes,
+         exercise:exercises(id, name, load_type, is_unilateral, equipment(name)))`,
+    )
+    .eq("id", dayId)
+    .eq("week.plan.id", planId)
+    .eq("week.plan.trainer_id", trainerId)
+    .maybeSingle();
+  if (error) throw new Error(`Could not load the plan day: ${error.message}`);
+  if (!data || !data.week?.plan) return null;
+
+  return {
+    id: data.id,
+    label: data.label,
+    weekNo: data.week.week_no,
+    planId: data.week.plan.id,
+    planName: data.week.plan.name,
+    items: [...data.prescriptions]
+      .sort(byPosition)
+      .filter((p) => p.exercise !== null)
+      .map((p) => {
+        const exercise = p.exercise!;
+        const subtitle = [exercise.equipment?.name ?? "bez sprzętu"];
+        if (exercise.is_unilateral) subtitle.push("jednostronne");
+        return {
+          key: p.id,
+          id: p.id,
+          exerciseId: exercise.id,
+          name: exercise.name,
+          subtitle: subtitle.join(" · "),
+          loadType: exercise.load_type,
+          supersetGroup: p.superset_group,
+          values: {
+            sets: p.sets,
+            rep_min: p.rep_min,
+            rep_max: p.rep_max,
+            duration_s: p.duration_s,
+            rir_min: p.rir_min,
+            rir_max: p.rir_max,
+            rest_s: p.rest_s,
+            tempo: p.tempo,
+            target_weight_kg: p.target_weight_kg,
+            notes: p.notes,
+          },
+        };
+      }),
+  };
 }

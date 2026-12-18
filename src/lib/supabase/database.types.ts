@@ -716,6 +716,7 @@ export type Database = {
           trainer_name: string;
         }[];
       };
+      save_plan_day: { Args: { p_day_id: string; p_items: Json }; Returns: undefined };
     };
     Enums: {
       load_type: "weight_total" | "weight_per_hand" | "bodyweight" | "bodyweight_plus" | "time";

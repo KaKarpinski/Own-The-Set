@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
+import { parseDayItems } from "@/lib/plans/day";
 import { dayLabels } from "@/lib/plans/format";
 import { parseNewPlanForm, parsePlanSettingsForm, type PlanFieldErrors } from "@/lib/plans/form";
 import { createClient } from "@/lib/supabase/server";
@@ -72,4 +73,30 @@ export async function savePlanSettings(
   }
   refresh();
   return { errors: {}, message: null, saved: true };
+}
+
+export type DaySaveResult = { saved: boolean; message: string | null };
+
+/** Saves the whole day from the editor in one transaction (save_plan_day). */
+export async function saveDay(
+  planId: string,
+  dayId: string,
+  itemsJson: string,
+): Promise<DaySaveResult> {
+  await requireRole("trainer", `${PLANS}/${planId}/days/${dayId}`);
+  const items = parseDayItems(itemsJson);
+  if (!items || !/^[0-9a-f-]{36}$/i.test(dayId)) {
+    return { saved: false, message: "Nie udało się odczytać zmian. Odśwież stronę." };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_plan_day", { p_day_id: dayId, p_items: items });
+  if (error) {
+    const known = error.code === "22023" || error.code === "42501";
+    return {
+      saved: false,
+      message: known ? error.message : "Nie udało się zapisać dnia. Spróbuj ponownie.",
+    };
+  }
+  refresh();
+  return { saved: true, message: null };
 }
