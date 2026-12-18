@@ -8,6 +8,7 @@
 Web app (PWA), w której trener przygotowuje plan treningowy, a podopieczny wykonuje go na siłowni. Podopieczny loguje każdą serię, dostaje **podpowiedź ciężaru na kolejną serię w trakcie treningu** i korzysta z timera przerw.
 
 Zakres MVP:
+
 - Next.js + Supabase
 - autoryzacja z dwiema rolami: trener układa plan, podopieczny loguje trening
 - słownik ćwiczeń i dodawanie ćwiczeń do planu
@@ -76,6 +77,7 @@ set_logs          (id, workout_exercise_id, set_no, kind: 'warmup' | 'working',
 ```
 
 Zasady:
+
 - Uwagi do ćwiczenia są wielopoziomowe: `exercises.default_cues` (biblioteka) → `trainer_exercise_overrides.default_cues` (trener, jeśli jest, zastępuje bazowe) → `prescriptions.notes` (do konkretnego planu).
 - Biblioteka ćwiczeń: bazowa (admin) + nadpisania trenera + ćwiczenia własne trenera. Podopieczny nie dodaje ćwiczeń; przy zamianie wybiera z tej biblioteki.
 - Serie `warmup` nie są brane pod uwagę przez reguły progresji ani statystyki.
@@ -97,6 +99,7 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 ```
 
 ### Krok 0: Research widoków (Mobbin)
+
 - **Cel:** zebrać referencje UI dla kluczowych ekranów.
 - **Zakres:** logowanie serii w aplikacjach treningowych (Strong, Hevy, Fitbod itp.), timer przerwy, lista ćwiczeń w dniu, edytor planu po stronie trenera, onboarding/zaproszenie.
 - **Rezultat:** kolekcja w Mobbin + `docs/ui-references.md` (ekran → 2–3 referencje → co bierzemy, czego unikamy) + lista ekranów MVP z ich stanami (pusty, w trakcie, offline, błąd).
@@ -104,21 +107,26 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Stan (2026-12-18):** ekran treningu i timer mają referencje i klikalny prototyp; kolor wiodący to mięta `#4FE0B5`. Szczegóły, tokeny theme i link do prototypu: `docs/ui-references.md`.
 
 ### Krok 1: Bootstrap repozytorium
+
 - **Cel:** szkielet projektu, na którym pracują kolejne agenty.
 - **Zakres:** Next.js (App Router, TS strict), Tailwind, shadcn/ui, ESLint/Prettier, Vitest, Playwright, Supabase CLI (`supabase init`, lokalny start), `.env.example`, skrypt generowania typów z bazy, CI (lint, typecheck, test), `README` z instrukcją uruchomienia.
 - **Kryterium:** `pnpm dev` działa z lokalnym Supabase, a CI jest zielone na pustym projekcie.
+- **Stan (2026-12-18):** zrobione na gałęzi `step-1-bootstrap`. Theme z kroku 0 wdrożony w `src/app/globals.css` (mapowanie na zmienne shadcn w `docs/ui-references.md`). Klienci Supabase w `src/lib/supabase/` (bez proxy odświeżającego sesję, to krok 3). Instrukcja uruchomienia i skrypty: `README.md`. Otwarte: pierwszy przebieg CI na GitHubie (po pushu), testy na bazie w CI (krok 2).
 
 ### Krok 2: Schemat bazy, RLS i seed
+
 - **Cel:** migracje SQL zgodne z sekcją 3.
 - **Zakres:** tabele, klucze, indeksy, polityki RLS (admin / trener / podopieczny, patrz sekcja 2 pkt 7), wygenerowane typy TS, seed: słownik sprzętu ze skokami ciężaru oraz **biblioteka bazowa** (`owner_trainer_id = NULL`) z ćwiczeń wyciągniętych z Excela (ujednolicone nazwy i aliasy, np. „Martwy ciąg” i „Martwy ciąg trap bar”).
 - **Kryterium:** testy RLS (SQL lub Vitest na lokalnej bazie) potwierdzają, że: podopieczny nie widzi cudzych danych i nie może dodać ćwiczenia; trener widzi tylko swoich podopiecznych (w tym ich serie i notatki), nie może edytować biblioteki bazowej ani cudzych ćwiczeń; admin może edytować bibliotekę bazową.
 
 ### Krok 3: Autoryzacja i role
+
 - **Cel:** logowanie trenera i podopiecznego.
 - **Zakres:** Supabase Auth (e-mail magic link lub hasło, do decyzji), middleware z `@supabase/ssr`, rola w `profiles` (trainer / athlete / admin; konto admina nadawane ręcznie w bazie, bez panelu admina w MVP), zaproszenie podopiecznego przez trenera (link), ochrona tras `/trainer/*` i `/app/*`.
 - **Kryterium:** E2E w Playwright: trener zaprasza, podopieczny akceptuje i oboje widzą właściwe widoki.
 
 ### Krok 4: Import planu z Excela
+
 - **Cel:** wczytanie pliku trenera do `plans/weeks/days/prescriptions`.
 - **Zakres:** parser po stronie serwera, który:
   - wykrywa bloki „tydzień N” i nagłówki dni A–D,
@@ -128,20 +136,25 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
   - dopasowuje nazwy ćwiczeń do słownika (fuzzy + aliasy).
 
   Następnie **ekran podglądu z możliwością poprawek** przed zapisem. Wyników (historii) nie importujemy.
+
 - **Kryterium:** testy jednostkowe na załączonym pliku, w którym wszystkie 6 tygodni i 4 dni są poprawnie zmapowane, a nierozpoznane komórki trafiają do listy ostrzeżeń.
 
 ### Krok 5: Ćwiczenia i edytor planu (trener)
+
 - **Cel:** ręczne dodawanie i edycja ćwiczeń oraz planu.
 - **Zakres:** CRUD biblioteki ćwiczeń (nazwa, sprzęt, typ obciążenia, jednostronne, partie mięśniowe, link do wideo, domyślne uwagi; przeglądanie biblioteki bazowej i dopisywanie własnych uwag do ćwiczeń bazowych przez `trainer_exercise_overrides`), edytor dnia (w tym opcjonalny ciężar startowy) (dodaj ćwiczenie, serie, zakres powtórzeń, RIR, przerwa, tempo, superseria, kolejność), duplikowanie tygodnia, przypisanie planu podopiecznemu.
 - **Kryterium:** trener potrafi bez Excela odtworzyć dzień A z tygodnia 1.
 
 ### Krok 6: Silnik reguł (przykładowa reguła)
+
 - **Cel:** `suggestNextSet()` jako czysty moduł z testami.
 - **Zakres:**
+
   ```ts
   suggestNextSet({ prescription, doneThisSession, history, equipment, params })
     → { weightKg, repTarget, reason, ruleId }
   ```
+
   Reguła przykładowa „e1RM-autoreg”:
   1. e1RM = waga × (1 + (powt. + RIR) / 30)
   2. ciężar docelowy dla `rep_min + rir_target`
@@ -151,19 +164,23 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
   6. ćwiczenia z masą ciała/czasem → podpowiedź powtórzeń/czasu zamiast kg
 
   Do tego `suggestFirstSet()`: kolejność źródeł to poprzednia sesja tego ćwiczenia, potem `target_weight_kg` od trenera, a gdy nie ma żadnego, brak podpowiedzi (pusty start). Serie `warmup` są pomijane. Reguła jest wymienna przez `ruleId`, a parametry pochodzą z `progression_rules.params`.
+
 - **Kryterium:** testy na prawdziwych seriach z Excela, np. 70 kg × 6 przy RIR 2 i zakresie 8–12 → 65 kg; 75/80/85 kg × 12/12/12 przy wyproście kolan → podpowiedź dołożenia. Czytelne `reason` po polsku.
 
 ### Krok 7: Warstwa offline i PWA
+
 - **Cel:** trening działa bez sieci.
 - **Zakres:** Dexie (lokalne tabele: aktywny plan, ćwiczenia, workout, set_logs), pobranie planu na urządzenie przed treningiem, kolejka synchronizacji (retry, backoff, idempotencja po UUID, strategia konfliktów: last-write-wins po `client_updated_at`), Serwist (cache app shell), manifest PWA i instalacja na ekranie głównym, wskaźnik stanu synchronizacji.
 - **Kryterium:** E2E w trybie offline: rozpoczęcie treningu, zapis 3 serii, powrót sieci i dane w Supabase bez duplikatów.
 
 ### Krok 8: Ekran treningu (podopieczny)
+
 - **Cel:** główny ekran MVP.
 - **Zakres:** lista ćwiczeń dnia (superserie zgrupowane), karta ćwiczenia z wytycznymi trenera (serie, zakres, RIR, tempo, domyślne uwagi + uwagi z planu), wpis serii (kg, powtórzenia, RIR jednym tapem, przełącznik rozgrzewka/robocza), po zapisie: podpowiedź z kroku 6 z przyciskami „Przyjmij” / „Zmień”, prefill z podpowiedzi, notatka do serii (np. „ból w prawym ramieniu”), pominięcie ćwiczenia lub zamiennik („żurawie zamiast tego”), zakończenie treningu z czasem trwania.
 - **Kryterium:** cały dzień A da się przejść na telefonie, a dane trafiają do Dexie i synchronizują się.
 
 ### Krok 9: Timer przerwy
+
 - **Cel:** timer przerwy uruchamiany ręcznie przez podopiecznego. Zapis serii nie uruchamia go automatycznie.
 - **Flow:** podopieczny widzi, którą serię robi teraz → wykonuje ją → sam uruchamia przerwę klikiem w timer. Sugerowany czas pochodzi z `rest_s` ćwiczenia. W trakcie może dodać lub odjąć 15 s albo zakończyć przerwę wcześniej. Po końcu przerwy timer pokazuje „koniec przerwy” i niczego nie uruchamia. Nowa przerwa startuje dopiero po kolejnym kliknięciu.
 - **Zakres:** sugerowany czas z `rest_s` (w superserii przerwa wypada po ostatnim ćwiczeniu grupy), liczenie od znacznika czasu (`endsAt`), a nie przez `setInterval`, żeby timer przetrwał zablokowanie ekranu i przełączenie aplikacji, +/−15 s, „Zakończ wcześniej”, wibracja i dźwięk na koniec, Wake Lock API w trakcie treningu, timer przypięty u góry ekranu treningu (układ z prototypu z kroku 0).
@@ -171,17 +188,20 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Kryterium:** po zablokowaniu telefonu na 60 s timer pokazuje poprawny pozostały czas, a po końcu przerwy nie startuje nowy timer bez kliknięcia.
 
 ### Krok 9b: Widok trenera: treningi podopiecznego
+
 - **Cel:** trener widzi, jak podopieczny realizuje plan.
 - **Zakres:** lista treningów podopiecznego (data, dzień planu, czas trwania, status), szczegóły treningu: serie (kg, powtórzenia, RIR, rozgrzewka/robocza), czy podpowiedź została przyjęta, zamiany i pominięcia, notatki (wyróżnione, np. ból). Tylko odczyt.
 - **Zależności:** kroki 2, 3, 8.
 - **Kryterium:** po zakończeniu i synchronizacji treningu przez podopiecznego trener widzi go w swoim panelu z notatkami.
 
 ### Krok 10: QA i wdrożenie
+
 - **Cel:** działająca wersja dla trenera i podopiecznego.
 - **Zakres:** projekt Supabase (region EU), Vercel, zmienne środowiskowe, migracje na produkcję, test na fizycznym iPhonie i Androidzie (instalacja PWA, offline, timer), podstawowy monitoring błędów (np. Sentry).
 - **Kryterium:** trener importuje prawdziwy plik, a podopieczny przechodzi cały trening na siłowni.
 
 ### Po MVP
+
 - Docelowe reguły progresji po konsultacji z trenerem (między seriami i między tygodniami).
 - Wykresy: e1RM per ćwiczenie, tonaż per partia/tydzień, realizacja planu, RIR faktyczny vs zalecany.
 - Eksport .xlsx dla trenera.
@@ -191,48 +211,35 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 ## 5. Luki i pytania otwarte (do konsultacji)
 
 **Produkt / role**
+
 1. ~~Kto używa aplikacji w MVP?~~ **Rozstrzygnięte (2026-12-17):** dwie role, trener układa plan, podopieczny loguje trening.
 2. Czy trener ma wielu podopiecznych już w MVP, czy na start jest jedna para trener–Kamil?
 3. Czy trener nadal będzie wysyłał Excela, czy docelowo przechodzi na edytor w aplikacji? To wpływa na priorytet kroków 4 i 5.
 4. Czy podpowiedź może zmieniać tylko ciężar, czy też docelową liczbę powtórzeń lub serii? Co robić, gdy podopieczny zignoruje podpowiedź?
 
-**Dane z Excela**
-5. ~~Czy importujemy historię?~~ **Rozstrzygnięte (2026-12-17):** nie, startujemy od zera. Pusty start obsługuje `target_weight_kg` od trenera.
-6. ~~Interpretacja „pass”, „5.5”, „6/5//6”~~: nieistotne po rezygnacji z importu historii. W appce zastępują je statusy `skipped` / `substituted` i pole notatki.
-7. Ćwiczenia `bodyweight_plus` (podciąganie +5/10 kg): czy reguła ma uwzględniać masę ciała w e1RM (wtedy potrzebne `profiles.body_weight_kg`), czy liczymy tylko obciążenie dodatkowe?
-8. Hantle: potwierdzić z trenerem, że kg w planie oznacza jedną hantlę (`weight_per_hand`).
-9. Kolumna RIR ma czasem zakres („2-3”), a czasem liczbę. Czy przy zakresie cel to dolna granica?
-10. Ćwiczenia jednostronne (wiosłowanie jednorącz, bułgarski, plank „na stronę”): czy liczymy powtórzenia na stronę?
+**Dane z Excela** 5. ~~Czy importujemy historię?~~ **Rozstrzygnięte (2026-12-17):** nie, startujemy od zera. Pusty start obsługuje `target_weight_kg` od trenera. 6. ~~Interpretacja „pass”, „5.5”, „6/5//6”~~: nieistotne po rezygnacji z importu historii. W appce zastępują je statusy `skipped` / `substituted` i pole notatki. 7. Ćwiczenia `bodyweight_plus` (podciąganie +5/10 kg): czy reguła ma uwzględniać masę ciała w e1RM (wtedy potrzebne `profiles.body_weight_kg`), czy liczymy tylko obciążenie dodatkowe? 8. Hantle: potwierdzić z trenerem, że kg w planie oznacza jedną hantlę (`weight_per_hand`). 9. Kolumna RIR ma czasem zakres („2-3”), a czasem liczbę. Czy przy zakresie cel to dolna granica? 10. Ćwiczenia jednostronne (wiosłowanie jednorącz, bułgarski, plank „na stronę”): czy liczymy powtórzenia na stronę?
 
-**Technika**
-11. Logowanie: magic link czy hasło? Magic link jest niewygodny na telefonie w PWA (otwiera się w przeglądarce, a nie w zainstalowanej aplikacji).
-12. Powiadomienie o końcu przerwy przy zablokowanym ekranie: web push na iOS działa tylko w zainstalowanej PWA i nie jest natychmiastowy. Czy w MVP wystarczy dźwięk/wibracja przy otwartej aplikacji?
-13. Skoki ciężaru zależą od konkretnej siłowni. Czy sprzęt konfiguruje podopieczny, trener, czy zostają wartości domyślne?
-14. Konflikty: czy ten sam trening może być edytowany na dwóch urządzeniach? Zakładamy, że nie, i stosujemy last-write-wins.
+**Technika** 11. Logowanie: magic link czy hasło? Magic link jest niewygodny na telefonie w PWA (otwiera się w przeglądarce, a nie w zainstalowanej aplikacji). 12. Powiadomienie o końcu przerwy przy zablokowanym ekranie: web push na iOS działa tylko w zainstalowanej PWA i nie jest natychmiastowy. Czy w MVP wystarczy dźwięk/wibracja przy otwartej aplikacji? 13. Skoki ciężaru zależą od konkretnej siłowni. Czy sprzęt konfiguruje podopieczny, trener, czy zostają wartości domyślne? 14. Konflikty: czy ten sam trening może być edytowany na dwóch urządzeniach? Zakładamy, że nie, i stosujemy last-write-wins.
 
-**Model danych (nowe, 2026-12-17)**
-16. ~~Biblioteka bazowa~~ **Rozstrzygnięte (2026-12-17):** wspólna, prowadzona przez admina; trener ma nadpisania uwag i własne ćwiczenia.
-17. ~~Czy podopieczny może dodawać ćwiczenia?~~ **Rozstrzygnięte (2026-12-17):** nie; zamiana tylko na ćwiczenie z istniejącej biblioteki.
-18. ~~Czy trener widzi notatki?~~ **Rozstrzygnięte (2026-12-17):** tak (krok 9b). Powiadomienia po MVP.
-19. Czy trener może zaproponować adminowi dodanie ćwiczenia do biblioteki bazowej (przeniesienie własnego ćwiczenia do bazy)? Do decyzji po MVP.
+**Model danych (nowe, 2026-12-17)** 16. ~~Biblioteka bazowa~~ **Rozstrzygnięte (2026-12-17):** wspólna, prowadzona przez admina; trener ma nadpisania uwag i własne ćwiczenia. 17. ~~Czy podopieczny może dodawać ćwiczenia?~~ **Rozstrzygnięte (2026-12-17):** nie; zamiana tylko na ćwiczenie z istniejącej biblioteki. 18. ~~Czy trener widzi notatki?~~ **Rozstrzygnięte (2026-12-17):** tak (krok 9b). Powiadomienia po MVP. 19. Czy trener może zaproponować adminowi dodanie ćwiczenia do biblioteki bazowej (przeniesienie własnego ćwiczenia do bazy)? Do decyzji po MVP.
 
-**Prawne**
-15. Notatki o bólu czy kontuzjach to dane o zdrowiu w rozumieniu RODO (art. 9). Potrzebne: zgoda użytkownika, region EU, polityka prywatności, możliwość usunięcia konta.
+**Prawne** 15. Notatki o bólu czy kontuzjach to dane o zdrowiu w rozumieniu RODO (art. 9). Potrzebne: zgoda użytkownika, region EU, polityka prywatności, możliwość usunięcia konta.
 
 ## 6. Log decyzji
 
-| Data | Decyzja |
-|---|---|
-| 2026-12-16 | Web app jako źródło prawdy; Excel tylko import (później ewentualnie eksport). |
-| 2026-12-16 | Podpowiedzi seria po serii, liczone lokalnie; trening offline-first. |
-| 2026-12-16 | MVP na podstawie załączonego Excela; docelowe reguły po konsultacji z trenerem. |
-| 2026-12-17 | Dwie role: trener (tworzy i edytuje plany), podopieczny (loguje serie, dostaje podpowiedzi). |
-| 2026-12-17 | Nie importujemy historii z Excela; start od zera, ciężar startowy opcjonalnie od trenera. |
-| 2026-12-17 | Model danych v2: typ obciążenia, serie rozgrzewkowe, zamiany/pominięcia, snapshot wytycznych, uwagi dwupoziomowe. |
-| 2026-12-17 | Trzecia rola: admin prowadzi wspólną bibliotekę bazową; trener ma nadpisania uwag i własne ćwiczenia; podopieczny nie dodaje ćwiczeń. |
-| 2026-12-17 | Trener ma wgląd (odczyt) w treningi, serie i notatki podopiecznych; nowy krok 9b. |
-| 2026-12-18 | Timer przerwy uruchamiany ręcznie klikiem (sugerowany czas z `rest_s`), z opcją „Zakończ wcześniej”; po końcu przerwy nic nie startuje samo. Zastępuje automatyczny start po zapisie serii. |
-| 2026-12-18 | Kolor wiodący aplikacji: mięta `#4FE0B5` na ciemnym tle (limonka odrzucona jako zbyt bliska Ladderowi). Tokeny theme w `docs/ui-references.md`. |
+| Data       | Decyzja                                                                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2026-12-16 | Web app jako źródło prawdy; Excel tylko import (później ewentualnie eksport).                                                                                                                                       |
+| 2026-12-16 | Podpowiedzi seria po serii, liczone lokalnie; trening offline-first.                                                                                                                                                |
+| 2026-12-16 | MVP na podstawie załączonego Excela; docelowe reguły po konsultacji z trenerem.                                                                                                                                     |
+| 2026-12-17 | Dwie role: trener (tworzy i edytuje plany), podopieczny (loguje serie, dostaje podpowiedzi).                                                                                                                        |
+| 2026-12-17 | Nie importujemy historii z Excela; start od zera, ciężar startowy opcjonalnie od trenera.                                                                                                                           |
+| 2026-12-17 | Model danych v2: typ obciążenia, serie rozgrzewkowe, zamiany/pominięcia, snapshot wytycznych, uwagi dwupoziomowe.                                                                                                   |
+| 2026-12-17 | Trzecia rola: admin prowadzi wspólną bibliotekę bazową; trener ma nadpisania uwag i własne ćwiczenia; podopieczny nie dodaje ćwiczeń.                                                                               |
+| 2026-12-17 | Trener ma wgląd (odczyt) w treningi, serie i notatki podopiecznych; nowy krok 9b.                                                                                                                                   |
+| 2026-12-18 | Timer przerwy uruchamiany ręcznie klikiem (sugerowany czas z `rest_s`), z opcją „Zakończ wcześniej”; po końcu przerwy nic nie startuje samo. Zastępuje automatyczny start po zapisie serii.                         |
+| 2026-12-18 | Kolor wiodący aplikacji: mięta `#4FE0B5` na ciemnym tle (limonka odrzucona jako zbyt bliska Ladderowi). Tokeny theme w `docs/ui-references.md`.                                                                     |
+| 2026-12-18 | Krok 1: Node 24, pnpm przez Corepack, shadcn/ui w stylu `base-nova` (Base UI), klucze Supabase w nowym formacie (`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`), Zod do walidacji env, Vitest domyślnie w środowisku Node. |
 
 MVP makieta na https://claude.ai/artifact/FVjuLJVkdMSWdeX1Xqi6YQ?sk=bZf3U0myt8km2N-jQxSCRA#play-15dd8cd198dd
 Sugerowana ladder https://mobbin.com/screens/3daed3ec-2832-48af-9f73-0aab0d428f51?utm_source=claude&utm_medium=ai-assistant&utm_source_platform=mcp
