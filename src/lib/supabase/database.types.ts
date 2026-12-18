@@ -709,6 +709,7 @@ export type Database = {
         };
         Returns: string;
       };
+      duplicate_plan_week: { Args: { p_week_id: string }; Returns: number };
       get_invite: {
         Args: { p_token: string };
         Returns: {

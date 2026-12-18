@@ -100,3 +100,27 @@ export async function saveDay(
   refresh();
   return { saved: true, message: null };
 }
+
+export type DuplicateWeekState = { message: string | null };
+
+/** Copies a week with its days and prescriptions as the plan's new last week, then opens it. */
+export async function duplicateWeek(
+  _prev: DuplicateWeekState,
+  formData: FormData,
+): Promise<DuplicateWeekState> {
+  const planId = String(formData.get("plan_id") ?? "");
+  const weekId = String(formData.get("week_id") ?? "");
+  await requireRole("trainer", `${PLANS}/${planId}`);
+  const uuid = /^[0-9a-f-]{36}$/i;
+  if (!uuid.test(planId) || !uuid.test(weekId)) return { message: "Nie znaleziono tygodnia." };
+
+  const supabase = await createClient();
+  const { data: weekNo, error } = await supabase.rpc("duplicate_plan_week", {
+    p_week_id: weekId,
+  });
+  if (error) {
+    const known = error.code === "22023" || error.code === "42501";
+    return { message: known ? error.message : "Nie udało się skopiować tygodnia." };
+  }
+  redirect(`${PLANS}/${planId}?week=${weekNo}`);
+}

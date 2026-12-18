@@ -21,6 +21,7 @@ import {
 } from "@/lib/plans/queries";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
+import { DuplicateWeekButton } from "../duplicate-week-button";
 import { PlanSettingsForm } from "../plan-settings-form";
 import { StatusBadge } from "../status-badge";
 
@@ -124,6 +125,7 @@ async function Plan({ params, searchParams }: Props) {
               <DayCard key={day.id} day={day} href={`/trainer/plans/${plan.id}/days/${day.id}`} />
             ))}
           </div>
+          <DuplicateWeekButton planId={plan.id} weekId={current.id} weekNo={current.weekNo} />
         </>
       ) : (
         <p className="text-sm text-muted-foreground">Ten plan nie ma jeszcze tygodni.</p>
