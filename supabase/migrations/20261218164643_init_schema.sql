@@ -5,6 +5,7 @@
 --   trainer     – czyta bibliotekę bazową, zarządza własnymi ćwiczeniami, nadpisaniami i planami
 --                 swoich podopiecznych, czyta ich treningi, serie i notatki.
 --   athlete     – czyta swoje plany (poza szkicami) i ćwiczenia, zapisuje swoje treningi i serie.
+--   (brak roli) – świeże konto przed wyborem roli: nie może niczego zapisać.
 --
 -- Funkcje pomocnicze RLS żyją w schemacie `private`, którego API (PostgREST) nie wystawia.
 -- Są SECURITY DEFINER, żeby polityki nie wywoływały się rekurencyjnie i żeby łańcuch
@@ -53,13 +54,14 @@ $$;
 
 create table public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
-  role public.user_role not null default 'athlete',
+  role public.user_role, -- NULL = jeszcze nie wybrał (ekran wyboru przy pierwszym logowaniu)
   display_name text not null default '' check (char_length(display_name) <= 80),
   body_weight_kg numeric(5, 2) check (body_weight_kg > 0 and body_weight_kg < 400),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-comment on table public.profiles is 'Profil użytkownika (1:1 z auth.users). Rola admin nadawana ręcznie w bazie.';
+comment on table public.profiles is 'Profil użytkownika (1:1 z auth.users).';
+comment on column public.profiles.role is 'NULL do pierwszego wyboru (public.choose_role). Admin tylko ręcznie w bazie.';
 
 create table public.trainer_athletes (
   trainer_id uuid not null references public.profiles (id) on delete cascade,
@@ -280,7 +282,8 @@ create trigger set_updated_at before update on public.set_logs
 -- Profil zakładany automatycznie przy rejestracji
 -- ---------------------------------------------------------------------------
 
--- Rolę można podać w raw_user_meta_data.role, ale tylko 'trainer' lub 'athlete'.
+-- Profil powstaje bez roli. Rolę użytkownik wybiera raz po pierwszym logowaniu (public.choose_role);
+-- metadanych rejestracji celowo nie czytamy, bo przy OAuth (Google) i tak ich nie ma.
 -- Admina nadaje się ręcznie: update public.profiles set role = 'admin' where id = '…';
 create function private.handle_new_user()
 returns trigger
@@ -288,14 +291,19 @@ language plpgsql
 security definer
 set search_path = ''
 as $$
-declare
-  requested text := new.raw_user_meta_data ->> 'role';
 begin
-  insert into public.profiles (id, role, display_name)
+  insert into public.profiles (id, display_name)
   values (
     new.id,
-    case when requested = 'trainer' then 'trainer'::public.user_role else 'athlete'::public.user_role end,
-    left(coalesce(new.raw_user_meta_data ->> 'display_name', split_part(new.email, '@', 1), ''), 80)
+    left(
+      coalesce(
+        new.raw_user_meta_data ->> 'full_name',
+        new.raw_user_meta_data ->> 'name',
+        split_part(new.email, '@', 1),
+        ''
+      ),
+      80
+    )
   );
   return new;
 end;
@@ -328,6 +336,13 @@ returns boolean
 language sql stable security definer set search_path = ''
 as $$
   select coalesce(private.current_user_role() = 'trainer', false);
+$$;
+
+create function private.is_athlete()
+returns boolean
+language sql stable security definer set search_path = ''
+as $$
+  select coalesce(private.current_user_role() = 'athlete', false);
 $$;
 
 -- Czy zalogowany użytkownik jest aktywnym trenerem danego podopiecznego.
@@ -403,6 +418,7 @@ as $$
     select 1 from public.plans p
     where p.id = p_plan_id
       and p.trainer_id = (select auth.uid())
+      and private.is_trainer()
       and private.is_trainer_of(p.athlete_id)
   );
 $$;
@@ -460,6 +476,39 @@ $$;
 
 revoke all on all functions in schema private from public;
 grant execute on all functions in schema private to authenticated, service_role;
+
+-- ---------------------------------------------------------------------------
+-- RPC: wybór roli przy pierwszym logowaniu (supabase.rpc('choose_role', { p_role }))
+-- ---------------------------------------------------------------------------
+
+create function public.choose_role(p_role public.user_role)
+returns public.user_role
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  uid uuid := (select auth.uid());
+begin
+  if uid is null then
+    raise exception 'Musisz być zalogowany.' using errcode = '42501';
+  end if;
+  if p_role is null or p_role not in ('trainer', 'athlete') then
+    raise exception 'Można wybrać tylko rolę trenera albo podopiecznego.' using errcode = '22023';
+  end if;
+
+  update public.profiles set role = p_role where id = uid and role is null;
+  if not found then
+    raise exception 'Rola jest już wybrana.' using errcode = 'P0001';
+  end if;
+
+  return p_role;
+end;
+$$;
+comment on function public.choose_role is 'Jednorazowy wybór roli (trainer | athlete). Zmiana później tylko ręcznie w bazie.';
+
+revoke all on function public.choose_role(public.user_role) from public, anon;
+grant execute on function public.choose_role(public.user_role) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Uprawnienia tabel: anon nie ma dostępu do niczego, authenticated przez RLS.
@@ -582,12 +631,18 @@ create policy "plans: odczyt autora i podopiecznego (bez szkiców)"
 
 create policy "plans: trener tworzy dla swojego podopiecznego"
   on public.plans for insert to authenticated
-  with check (trainer_id = (select auth.uid()) and private.is_trainer_of(athlete_id));
+  with check (
+    trainer_id = (select auth.uid()) and private.is_trainer() and private.is_trainer_of(athlete_id)
+  );
 
 create policy "plans: trener edytuje swoje"
   on public.plans for update to authenticated
-  using (trainer_id = (select auth.uid()) and private.is_trainer_of(athlete_id))
-  with check (trainer_id = (select auth.uid()) and private.is_trainer_of(athlete_id));
+  using (
+    trainer_id = (select auth.uid()) and private.is_trainer() and private.is_trainer_of(athlete_id)
+  )
+  with check (
+    trainer_id = (select auth.uid()) and private.is_trainer() and private.is_trainer_of(athlete_id)
+  );
 
 create policy "plans: trener usuwa swoje"
   on public.plans for delete to authenticated
@@ -649,6 +704,7 @@ create policy "workouts: podopieczny tworzy swoje"
   on public.workouts for insert to authenticated
   with check (
     athlete_id = (select auth.uid())
+    and private.is_athlete()
     and (plan_day_id is null or private.can_read_plan(private.plan_id_of_day(plan_day_id)))
   );
 
@@ -657,6 +713,7 @@ create policy "workouts: podopieczny edytuje swoje"
   using (athlete_id = (select auth.uid()))
   with check (
     athlete_id = (select auth.uid())
+    and private.is_athlete()
     and (plan_day_id is null or private.can_read_plan(private.plan_id_of_day(plan_day_id)))
   );
 

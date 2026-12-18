@@ -21,7 +21,7 @@ pnpm db:env     # zapisuje URL i publishable key do .env.local
 pnpm dev        # http://localhost:3000
 ```
 
-Strona startowa pokazuje status połączenia z Supabase („Supabase: połączono”).
+Open http://localhost:3000 (use `localhost`, not `127.0.0.1`: Supabase Auth redirects to `localhost`). Signed-out visitors land on `/login`; sign-in codes from local email arrive in Mailpit (below).
 
 Ręcznie zamiast `pnpm db:env`: `cp .env.example .env.local` i wpisz wartości z `pnpm db:status`.
 
@@ -46,11 +46,43 @@ Lokalne usługi: API `http://127.0.0.1:54321`, Studio `http://127.0.0.1:54323`, 
 
 Po każdej zmianie migracji: `pnpm db:reset && pnpm db:types && pnpm db:test`, a wygenerowane typy commitujemy (CI sprawdza, czy są aktualne). Nowa migracja: `pnpm exec supabase migration new <nazwa>`.
 
+## Authentication
+
+Supabase Auth, passwordless:
+
+- **Google** (OAuth). Locally it needs a Google OAuth client; see "Google sign-in (local)" below. Without it the button returns to `/login` with an error.
+- **Email code**: a 6-digit code (`supabase/templates/otp-code.html`). Locally the email lands in Mailpit at http://127.0.0.1:54324.
+
+The first sign-in creates the account without a role. `/onboarding` lets the user pick trainer or athlete once (`choose_role` RPC). Opening a trainer's invite link (`/invite/<token>`) skips that screen: accepting it makes the account an athlete linked to the trainer (`accept_invite` RPC).
+
+| Path                        | Who                                |
+| --------------------------- | ---------------------------------- |
+| `/login`, `/invite/<token>` | everyone                           |
+| `/onboarding`               | signed in, no role yet             |
+| `/trainer`                  | trainer: athletes and invite links |
+| `/app`                      | athlete                            |
+| `/admin`                    | admin (placeholder)                |
+
+`src/proxy.ts` refreshes the session on every request and sends signed-out visitors from protected paths to `/login?next=…`. Role checks live in `src/lib/auth/session.ts` (`requireUser`, `requireRole`).
+
+### Google sign-in (local)
+
+1. Google Cloud Console → new project → Google Auth Platform: External audience, status Testing, add test users.
+2. Clients → Create client → Web application. Authorized redirect URIs: `http://127.0.0.1:54321/auth/v1/callback` and `http://localhost:54321/auth/v1/callback`.
+3. Put the keys in `supabase/.env` (gitignored):
+   ```
+   SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID=…apps.googleusercontent.com
+   SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET=…
+   ```
+4. `pnpm db:stop && pnpm db:start`.
+
+In production the same keys go to the Supabase dashboard (Authentication → Providers → Google), with `https://<project-ref>.supabase.co/auth/v1/callback` as the redirect URI.
+
 ## Baza danych
 
 Schemat MVP: `supabase/migrations/` (tabele z sekcji 3 planu). Każda tabela ma RLS; funkcje pomocnicze polityk są w schemacie `private`, którego API nie wystawia. Rola `anon` nie ma dostępu do żadnej tabeli.
 
-- Profil (`profiles`) powstaje triggerem przy rejestracji. Rola z `raw_user_meta_data.role`: `trainer` albo `athlete` (domyślnie). Admina nadajemy ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
+- Profil (`profiles`) powstaje triggerem przy rejestracji, bez roli (`role = NULL`). Przy pierwszym logowaniu użytkownik wybiera rolę raz, przez RPC `choose_role('trainer' | 'athlete')`. Konto bez roli nie może niczego zapisać. Zmiana roli później i nadanie admina tylko ręcznie: `update public.profiles set role = 'admin' where id = '…';` (np. w Studio).
 - Uprawnienia trenera do podopiecznego daje tylko relacja `trainer_athletes` ze statusem `active`.
 - Seed (`supabase/seed.sql`): sprzęt ze skokami ciężaru, wstępna biblioteka bazowa ćwiczeń i systemowa reguła progresji.
 
@@ -75,6 +107,6 @@ GitHub Actions (`.github/workflows/ci.yml`), trzy joby:
 
 - `Lint, format, typecheck, test`
 - `Database (migracje, RLS, typy)`: sam Postgres z Supabase CLI, `db:lint`, `db:test` i kontrola aktualności typów
-- `Build + E2E (Playwright)`: Chromium, bez bazy
+- `Build + E2E (Playwright)`: Chromium against local Supabase (Auth + Mailpit), including the trainer invite flow
 
 Wszystkie trzy powinny być wymagane w rulesecie gałęzi `main`.

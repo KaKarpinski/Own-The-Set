@@ -303,7 +303,7 @@ export type Database = {
           created_at: string;
           display_name: string;
           id: string;
-          role: Database["public"]["Enums"]["user_role"];
+          role: Database["public"]["Enums"]["user_role"] | null;
           updated_at: string;
         };
         ComputedFields: never;
@@ -312,7 +312,7 @@ export type Database = {
           created_at?: string;
           display_name?: string;
           id: string;
-          role?: Database["public"]["Enums"]["user_role"];
+          role?: Database["public"]["Enums"]["user_role"] | null;
           updated_at?: string;
         };
         Update: {
@@ -320,7 +320,7 @@ export type Database = {
           created_at?: string;
           display_name?: string;
           id?: string;
-          role?: Database["public"]["Enums"]["user_role"];
+          role?: Database["public"]["Enums"]["user_role"] | null;
           updated_at?: string;
         };
         Relationships: [];
@@ -523,6 +523,52 @@ export type Database = {
           },
         ];
       };
+      trainer_invites: {
+        Row: {
+          accepted_at: string | null;
+          accepted_by: string | null;
+          created_at: string;
+          expires_at: string;
+          id: string;
+          token: string;
+          trainer_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          token?: string;
+          trainer_id: string;
+        };
+        Update: {
+          accepted_at?: string | null;
+          accepted_by?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          id?: string;
+          token?: string;
+          trainer_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "trainer_invites_accepted_by_fkey";
+            columns: ["accepted_by"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "trainer_invites_trainer_id_fkey";
+            columns: ["trainer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       workout_exercises: {
         Row: {
           client_updated_at: string;
@@ -648,7 +694,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      accept_invite: { Args: { p_token: string }; Returns: string };
+      choose_role: {
+        Args: { p_role: Database["public"]["Enums"]["user_role"] };
+        Returns: Database["public"]["Enums"]["user_role"];
+      };
+      get_invite: {
+        Args: { p_token: string };
+        Returns: {
+          status: string;
+          trainer_name: string;
+        }[];
+      };
     };
     Enums: {
       load_type: "weight_total" | "weight_per_hand" | "bodyweight" | "bodyweight_plus" | "time";
