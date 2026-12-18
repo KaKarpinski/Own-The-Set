@@ -52,7 +52,7 @@ test("trainer creates a 2 × 2 plan for an athlete and activates it", async ({ b
   await page.getByRole("group", { name: "Status" }).getByText("Aktywny").click();
   await expect(page.getByText("Podopieczny widzi plan i trenuje według niego.")).toBeVisible();
   await page.getByRole("button", { name: "Zapisz ustawienia" }).click();
-  await expect(page.getByRole("status")).toHaveText("Zapisano.");
+  await expect(page.getByRole("status").filter({ hasText: "Zapisano." })).toBeVisible();
   await expect(page.getByText("Podopieczny jeszcze go nie widzi.")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Plany treningowe" }).click();
@@ -71,7 +71,7 @@ test("trainer creates a 2 × 2 plan for an athlete and activates it", async ({ b
     page.getByText("Plan „Blok testowy” tego podopiecznego zostanie zarchiwizowany."),
   ).toBeVisible();
   await page.getByRole("button", { name: "Zapisz ustawienia" }).click();
-  await expect(page.getByRole("status")).toHaveText("Zapisano.");
+  await expect(page.getByRole("status").filter({ hasText: "Zapisano." })).toBeVisible();
 
   await page.getByRole("link", { name: "Plany treningowe" }).click();
   const list = page.getByTestId("plan-list");
