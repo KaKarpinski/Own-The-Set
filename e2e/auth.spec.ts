@@ -54,7 +54,7 @@ test("trainer invites an athlete, the athlete accepts, both see their views", as
   await athlete.getByRole("button", { name: `Dołącz do: ${trainerName}` }).click();
 
   await expect(athlete).toHaveURL(/\/app$/);
-  await expect(athlete.getByTestId("trainer-list")).toHaveText(trainerName);
+  await expect(athlete.getByText(`Trener: ${trainerName}`)).toBeVisible();
 
   // The athlete never saw the role picker and cannot open the trainer area.
   await athlete.goto("/trainer");
