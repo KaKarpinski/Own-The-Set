@@ -14,7 +14,7 @@ import {
   fieldClass,
   saveButtonClass,
   textareaClass,
-} from "./fields";
+} from "@/components/form-fields";
 
 const initialState: FormState = { errors: {}, message: null, saved: false };
 

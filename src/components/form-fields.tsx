@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 
-/** Shared look of the exercise screens (dark theme from the workout mockup). */
+/** Shared look of the trainer forms (dark theme from the workout mockup). */
 export const fieldClass =
   "h-12 w-full rounded-field border border-input bg-field px-4 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 

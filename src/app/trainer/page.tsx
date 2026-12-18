@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { ChevronRight, Dumbbell } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { ChevronRight, ClipboardList, Dumbbell } from "lucide-react";
 import { AppHeader, Card, PageShell, PageSkeleton } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { requireRole } from "@/lib/auth/session";
@@ -52,19 +52,20 @@ async function TrainerHome() {
       <AppHeader title={`Cześć, ${user.displayName || "trenerze"}`} subtitle="Panel trenera" />
 
       <nav aria-label="Narzędzia trenera">
-        <Link
-          href="/trainer/exercises"
-          className="flex items-center gap-3 rounded-card border bg-card p-5 transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-        >
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
-            <Dumbbell aria-hidden className="size-5" />
-          </span>
-          <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="font-semibold">Biblioteka ćwiczeń</span>
-            <span className="text-sm text-muted-foreground">Ćwiczenia bazowe i Twoje własne</span>
-          </span>
-          <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
-        </Link>
+        <ul className="flex flex-col gap-3">
+          <ToolLink
+            href="/trainer/plans"
+            icon={<ClipboardList aria-hidden className="size-5" />}
+            title="Plany treningowe"
+            description="Tygodnie, dni i ćwiczenia podopiecznych"
+          />
+          <ToolLink
+            href="/trainer/exercises"
+            icon={<Dumbbell aria-hidden className="size-5" />}
+            title="Biblioteka ćwiczeń"
+            description="Ćwiczenia bazowe i Twoje własne"
+          />
+        </ul>
       </nav>
 
       <Card>
@@ -129,5 +130,35 @@ async function TrainerHome() {
         </form>
       </Card>
     </>
+  );
+}
+
+function ToolLink({
+  href,
+  icon,
+  title,
+  description,
+}: {
+  href: "/trainer/plans" | "/trainer/exercises";
+  icon: ReactNode;
+  title: string;
+  description: string;
+}) {
+  return (
+    <li>
+      <Link
+        href={href}
+        className="flex items-center gap-3 rounded-card border bg-card p-5 transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-secondary text-primary">
+          {icon}
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="font-semibold">{title}</span>
+          <span className="text-sm text-muted-foreground">{description}</span>
+        </span>
+        <ChevronRight aria-hidden className="size-5 text-muted-foreground" />
+      </Link>
+    </li>
   );
 }

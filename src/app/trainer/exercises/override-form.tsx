@@ -3,7 +3,13 @@
 import { useActionState, useId, useLayoutEffect, useRef, useState } from "react";
 import { Card } from "@/components/page-shell";
 import { saveOverride, type FormState } from "./actions";
-import { FieldError, FormMessage, fieldClass, saveButtonClass, textareaClass } from "./fields";
+import {
+  FieldError,
+  FormMessage,
+  fieldClass,
+  saveButtonClass,
+  textareaClass,
+} from "@/components/form-fields";
 
 const initialState: FormState = { errors: {}, message: null, saved: false };
 
@@ -22,17 +28,26 @@ export function OverrideForm({
   initialVideoUrl: string;
 }) {
   const [state, formAction, pending] = useActionState(saveOverride, initialState);
+  // Controlled fields: React resets uncontrolled ones after every action, also on errors.
+  const [cues, setCues] = useState(initialCues);
+  const [videoUrl, setVideoUrl] = useState(initialVideoUrl);
   const [dismissed, setDismissed] = useState<FormState | null>(null);
   // Next keeps visited pages mounted but hidden (<Activity>), so ids must be unique per instance.
   const uid = useId();
   const fid = (name: string) => `${uid}-${name}`;
 
-  // Hide the messages of the last submit ("Zapisano.", errors) once the page is left.
-  const latestState = useRef(state);
+  // Once the page is left, go back to the saved values and hide the last submit's messages.
+  const latest = useRef({ state, initialCues, initialVideoUrl });
   useLayoutEffect(() => {
-    latestState.current = state;
+    latest.current = { state, initialCues, initialVideoUrl };
   });
-  useLayoutEffect(() => () => setDismissed(latestState.current), []);
+  useLayoutEffect(() => {
+    return () => {
+      setCues(latest.current.initialCues);
+      setVideoUrl(latest.current.initialVideoUrl);
+      setDismissed(latest.current.state);
+    };
+  }, []);
   const visible = state === dismissed ? initialState : state;
 
   return (
@@ -55,7 +70,8 @@ export function OverrideForm({
           <textarea
             id={fid("override-cues")}
             name="default_cues"
-            defaultValue={initialCues}
+            value={cues}
+            onChange={(event) => setCues(event.target.value)}
             placeholder={baseCues ?? "np. Kolana prowadź nad palcami stóp."}
             maxLength={2000}
             aria-invalid={visible.errors.default_cues ? true : undefined}
@@ -74,7 +90,8 @@ export function OverrideForm({
             name="video_url"
             type="url"
             inputMode="url"
-            defaultValue={initialVideoUrl}
+            value={videoUrl}
+            onChange={(event) => setVideoUrl(event.target.value)}
             placeholder={baseVideoUrl ?? "https://"}
             aria-invalid={visible.errors.video_url ? true : undefined}
             aria-describedby={visible.errors.video_url ? fid("error-override-video") : undefined}

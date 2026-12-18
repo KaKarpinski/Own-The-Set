@@ -1,0 +1,75 @@
+"use server";
+
+import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { requireRole } from "@/lib/auth/session";
+import { dayLabels } from "@/lib/plans/format";
+import { parseNewPlanForm, parsePlanSettingsForm, type PlanFieldErrors } from "@/lib/plans/form";
+import { createClient } from "@/lib/supabase/server";
+
+export type PlanFormState = { errors: PlanFieldErrors; message: string | null; saved: boolean };
+
+const PLANS = "/trainer/plans";
+
+/** Creates a draft plan with empty weeks and days (one transaction in create_plan). */
+export async function createPlan(_prev: PlanFormState, formData: FormData): Promise<PlanFormState> {
+  await requireRole("trainer", `${PLANS}/new`);
+  const parsed = parseNewPlanForm(formData);
+  if (!parsed.ok) {
+    return { errors: parsed.errors, message: "Popraw zaznaczone pola.", saved: false };
+  }
+
+  const supabase = await createClient();
+  const { data: planId, error } = await supabase.rpc("create_plan", {
+    p_athlete_id: parsed.data.athlete_id,
+    p_name: parsed.data.name,
+    p_weeks: parsed.data.weeks,
+    p_day_labels: dayLabels(parsed.data.days),
+    ...(parsed.data.starts_on ? { p_starts_on: parsed.data.starts_on } : {}),
+  });
+  if (error || !planId) {
+    return {
+      errors: {},
+      message:
+        error?.code === "22023" ? error.message : "Nie udało się utworzyć planu. Spróbuj ponownie.",
+      saved: false,
+    };
+  }
+  redirect(`${PLANS}/${planId}`);
+}
+
+/** Renames the plan, moves it to another athlete, or changes its status. */
+export async function savePlanSettings(
+  _prev: PlanFormState,
+  formData: FormData,
+): Promise<PlanFormState> {
+  const user = await requireRole("trainer", PLANS);
+  const planId = formData.get("id");
+  if (typeof planId !== "string" || !/^[0-9a-f-]{36}$/i.test(planId)) {
+    return { errors: {}, message: "Nie znaleziono planu.", saved: false };
+  }
+  const parsed = parsePlanSettingsForm(formData);
+  if (!parsed.ok) {
+    return { errors: parsed.errors, message: "Popraw zaznaczone pola.", saved: false };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("plans")
+    .update(parsed.data)
+    .eq("id", planId)
+    .eq("trainer_id", user.id);
+  if (error?.code === "23505") {
+    // The unique index allows one active plan per athlete; another trainer's plan holds it.
+    return {
+      errors: {},
+      message: "Ten podopieczny ma już aktywny plan u innego trenera.",
+      saved: false,
+    };
+  }
+  if (error) {
+    return { errors: {}, message: "Nie udało się zapisać planu. Spróbuj ponownie.", saved: false };
+  }
+  refresh();
+  return { errors: {}, message: null, saved: true };
+}

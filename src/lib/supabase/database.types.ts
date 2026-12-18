@@ -699,6 +699,16 @@ export type Database = {
         Args: { p_role: Database["public"]["Enums"]["user_role"] };
         Returns: Database["public"]["Enums"]["user_role"];
       };
+      create_plan: {
+        Args: {
+          p_athlete_id: string;
+          p_day_labels: string[];
+          p_name: string;
+          p_starts_on?: string;
+          p_weeks: number;
+        };
+        Returns: string;
+      };
       get_invite: {
         Args: { p_token: string };
         Returns: {
