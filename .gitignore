@@ -48,3 +48,6 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# private fixtures (real user files, never committed)
+/fixtures/private/
