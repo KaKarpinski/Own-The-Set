@@ -8,7 +8,13 @@
  * An unknown algorithm or invalid params give no suggestion instead of an error, so a rule
  * written by a newer app version never breaks an older client (offline, step 7).
  */
-import { CONDITIONS, conditionsSuggestFirstSet, conditionsSuggestNextSet } from "./conditions";
+import {
+  CONDITIONS,
+  conditionsSuggestFirstSet,
+  conditionsSuggestNextSet,
+  withAmounts,
+  type AmountOverrides,
+} from "./conditions";
 import { E1RM_AUTOREG, e1rmSuggestFirstSet, e1rmSuggestNextSet } from "./e1rm-autoreg";
 import type { FirstSetInput, NextSetInput, RuleInput, Suggestion } from "./types";
 
@@ -54,4 +60,27 @@ export type RuleRow = RuleInput & { trainerId: string | null; isDefault: boolean
 export function pickRule<T extends RuleRow>(rules: T[], trainerId: string | null): T | null {
   const own = trainerId ? rules.find((r) => r.trainerId === trainerId && r.isDefault) : undefined;
   return own ?? rules.find((r) => r.trainerId === null && r.isDefault) ?? null;
+}
+
+/** An exercise's setting in a plan (`plan_exercise_progressions`); see lib/plans/progression. */
+export type ExerciseRuleSetting = AmountOverrides & { ruleId: string | null };
+
+/**
+ * The rule for one exercise of a plan: its own rule if set and still readable, otherwise the
+ * trainer's default (pickRule). A conditional rule gets the exercise's amounts. A substitute
+ * uses the setting of the planned exercise, so callers pass that one.
+ */
+export function ruleForExercise(
+  rules: RuleRow[],
+  trainerId: string | null,
+  setting: ExerciseRuleSetting | null,
+): RuleInput | null {
+  const own = setting?.ruleId ? rules.find((r) => r.id === setting.ruleId) : undefined;
+  const rule = own ?? pickRule(rules, trainerId);
+  if (!rule) return null;
+  const base = { id: rule.id, algorithm: rule.algorithm, params: rule.params };
+  if (!setting || rule.algorithm !== CONDITIONS || (!setting.increase && !setting.decrease)) {
+    return base;
+  }
+  return { ...base, params: withAmounts(rule.params, setting) };
 }

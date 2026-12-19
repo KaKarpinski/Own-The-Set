@@ -92,6 +92,7 @@ describe("workoutFromPack", () => {
           position: 0,
           prescription: snapshot,
           exercise: exercise("e-1", "Martwy ciąg"),
+          rule: { id: "rule-deadlift", algorithm: "conditions", params: {} },
           history: [{ workoutId: "w-0", startedAt: "2026-12-12T09:00:00.000Z", sets: [] }],
         },
       ],
@@ -119,6 +120,8 @@ describe("workoutFromPack", () => {
       { id: "we-2", position: 1, prescription: { sets: 2 }, exercise: { id: "e-2" } },
     ]);
     expect(workout.exercises[0].history).toHaveLength(1);
+    expect(workout.exercises[0].rule).toMatchObject({ id: "rule-deadlift" });
+    expect(workout.exercises[1].rule).toBeUndefined();
     expect(exerciseIds).toEqual({ "p-1": "we-1", "p-2": "we-2" });
   });
 });

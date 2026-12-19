@@ -324,6 +324,19 @@ describe("workout session", () => {
     expect(substitute(logged, "we-1", crane, [], newId).effects).toEqual([]);
   });
 
+  it("an exercise's own rule wins over the workout's and stays with a substitute", () => {
+    const own = { id: "rule-own", algorithm: "conditions", params: { version: 1 } };
+    const state = session([exercise({ rule: own })]);
+    expect(state.exercises[0].rule).toBe(own);
+    // Invalid params: the exercise's rule gives no suggestion; the workout's rule would.
+    expect(suggestionFor(state.exercises[0], state.rule)).toBeNull();
+    expect(suggestionFor(session().exercises[0], state.rule)?.ruleId).toBe("rule-sys");
+
+    const crane = { ...barbell, id: "ex-crane", name: "Żuraw" };
+    const swapped = substitute(state, "we-1", crane, [], newId).state;
+    expect(swapped.exercises[0]).toMatchObject({ status: "substituted", rule: own });
+  });
+
   it("parses Polish decimals", () => {
     expect(parseDecimal("67,5")).toBe(67.5);
     expect(parseDecimal(" 70 ")).toBe(70);

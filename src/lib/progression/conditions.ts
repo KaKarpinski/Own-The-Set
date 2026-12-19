@@ -345,3 +345,28 @@ export function conditionsSuggestFirstSet(
   }
   return firstSetFromPrescription(prescription, ruleId);
 }
+
+/** The amounts an exercise in a plan sets for the rule's increase and decrease. */
+export type AmountOverrides = {
+  increase: { amount: number; unit: ConditionUnit } | null;
+  decrease: { amount: number; unit: ConditionUnit } | null;
+};
+
+/**
+ * The rule's params with the exercise's amounts in its increase and decrease conditions.
+ * Invalid params or overrides are returned / ignored as they are: the engine then gives no
+ * suggestion or uses the rule's own amounts.
+ */
+export function withAmounts(params: unknown, overrides: AmountOverrides): unknown {
+  const parsed = parseConditionsParams(params);
+  if (!parsed) return params;
+  return {
+    ...parsed,
+    conditions: parsed.conditions.map((condition) => {
+      if (condition.action === "keep") return condition;
+      const override = overrides[condition.action];
+      if (!override || amountIssue(override.amount, override.unit)) return condition;
+      return { ...condition, amount: override.amount, unit: override.unit };
+    }),
+  };
+}

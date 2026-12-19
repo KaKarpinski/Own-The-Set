@@ -1,5 +1,12 @@
 import "server-only";
-import { pickRule } from "@/lib/progression";
+import {
+  pickRule,
+  ruleForExercise,
+  type ExerciseRuleSetting,
+  type RuleInput,
+  type RuleRow,
+} from "@/lib/progression";
+import { loadPlanProgressions } from "@/lib/plans/queries";
 import type { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import { loadExerciseHistory } from "./history";
@@ -193,9 +200,9 @@ export async function loadWorkout(
     .from("workouts")
     .select(
       `id, athlete_id, plan_day_id, status, started_at, finished_at,
-       plan_day:plan_days(label, plan_week:plan_weeks(week_no, plan:plans(trainer_id))),
+       plan_day:plan_days(label, plan_week:plan_weeks(week_no, plan:plans(id, trainer_id))),
        workout_exercises(id, position, status, note, prescription_snapshot,
-         prescription:prescriptions(exercise:exercises(name)),
+         prescription:prescriptions(exercise:exercises(id, name)),
          exercise:exercises(${EXERCISE_COLUMNS}),
          set_logs(id, set_no, kind, weight_kg, reps, duration_s, rir_actual, suggested_weight,
            suggested_reps, followed_suggestion, rule_id))`,
@@ -207,12 +214,13 @@ export async function loadWorkout(
   if (!data) return null;
 
   const trainerId = data.plan_day?.plan_week?.plan?.trainer_id ?? null;
+  const planId = data.plan_day?.plan_week?.plan?.id ?? null;
   const exerciseIds = [
     ...new Set(data.workout_exercises.flatMap((we) => (we.exercise ? [we.exercise.id] : []))),
   ];
 
-  const [{ rule, library }, history] = await Promise.all([
-    loadRuleAndLibrary(supabase, trainerId),
+  const [{ rule, ruleFor, library }, history] = await Promise.all([
+    loadRules(supabase, trainerId, planId),
     loadExerciseHistory(supabase, athleteId, exerciseIds, workoutId),
   ]);
 
@@ -231,6 +239,10 @@ export async function loadWorkout(
         if (!we.exercise) return [];
         const exercise = toExerciseInfo(we.exercise, trainerId);
         const plannedName = we.prescription?.exercise?.name ?? null;
+        // A substitute keeps the planned exercise's rule; without the prescription (deleted from
+        // the plan) only an exercise that was not substituted is still the planned one.
+        const plannedId =
+          we.prescription?.exercise?.id ?? (we.status === "substituted" ? null : exercise.id);
         return [
           {
             id: we.id,
@@ -241,6 +253,7 @@ export async function loadWorkout(
             exercise,
             plannedName:
               we.status === "substituted" && plannedName !== exercise.name ? plannedName : null,
+            rule: ruleFor(plannedId),
             logs: we.set_logs.map((log) => ({
               id: log.id,
               setNo: log.set_no,
@@ -263,24 +276,35 @@ export async function loadWorkout(
   };
 }
 
-/** The trainer's progression rule (or the system one) and the substitute library. */
-async function loadRuleAndLibrary(supabase: Supabase, trainerId: string | null) {
-  const [{ data: rules }, { data: library }] = await Promise.all([
+/**
+ * The trainer's default rule (or the system one), the rule of each planned exercise
+ * (`ruleFor(plannedExerciseId)`, from the plan's per-exercise settings) and the substitute library.
+ */
+const noSettings: Record<string, ExerciseRuleSetting> = {};
+
+async function loadRules(supabase: Supabase, trainerId: string | null, planId: string | null) {
+  const [{ data: rows }, { data: library }, settings] = await Promise.all([
     supabase.from("progression_rules").select("id, trainer_id, algorithm, params, is_default"),
     supabase.from("exercises").select(EXERCISE_COLUMNS).is("archived_at", null).order("name"),
+    planId ? loadPlanProgressions(supabase, planId) : Promise.resolve(noSettings),
   ]);
-  const rule = pickRule(
-    (rules ?? []).map((r) => ({
-      id: r.id,
-      trainerId: r.trainer_id,
-      algorithm: r.algorithm,
-      params: r.params,
-      isDefault: r.is_default,
-    })),
-    trainerId,
-  );
+  const rules: RuleRow[] = (rows ?? []).map((r) => ({
+    id: r.id,
+    trainerId: r.trainer_id,
+    algorithm: r.algorithm,
+    params: r.params,
+    isDefault: r.is_default,
+  }));
+  const rule = pickRule(rules, trainerId);
+  const ruleFor = (plannedExerciseId: string | null): RuleInput | null =>
+    ruleForExercise(
+      rules,
+      trainerId,
+      plannedExerciseId ? (settings[plannedExerciseId] ?? null) : null,
+    );
   return {
     rule: rule ? { id: rule.id, algorithm: rule.algorithm, params: rule.params } : null,
+    ruleFor,
     library: (library ?? []).map((row) => toExerciseInfo(row, trainerId)),
   };
 }
@@ -307,7 +331,7 @@ export async function loadDayPack(
     .from("plan_days")
     .select(
       `id, label,
-       plan_week:plan_weeks!inner(week_no, plan:plans!inner(trainer_id, athlete_id, status)),
+       plan_week:plan_weeks!inner(week_no, plan:plans!inner(id, trainer_id, athlete_id, status)),
        prescriptions(id, position, ${SNAPSHOT_COLUMNS}, exercise:exercises(${EXERCISE_COLUMNS}))`,
     )
     .eq("id", planDayId)
@@ -322,8 +346,8 @@ export async function loadDayPack(
   const exerciseIds = [
     ...new Set(prescriptions.flatMap((p) => (p.exercise ? [p.exercise.id] : []))),
   ];
-  const [{ rule, library }, history] = await Promise.all([
-    loadRuleAndLibrary(supabase, trainerId),
+  const [{ rule, ruleFor, library }, history] = await Promise.all([
+    loadRules(supabase, trainerId, data.plan_week.plan.id),
     loadExerciseHistory(supabase, athleteId, exerciseIds, NO_WORKOUT),
   ]);
 
@@ -342,6 +366,7 @@ export async function loadDayPack(
           position,
           prescription: parseSnapshot(snapshot),
           exercise,
+          rule: ruleFor(exercise.id),
           history: history.get(exercise.id) ?? [],
         },
       ];
