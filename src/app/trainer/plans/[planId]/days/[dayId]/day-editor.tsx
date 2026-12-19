@@ -16,6 +16,12 @@ import {
   type PrescriptionValues,
 } from "@/lib/plans/day";
 import { prescriptionBadges, prescriptionSummary } from "@/lib/plans/format";
+import {
+  defaultProgression,
+  paramsOf,
+  type ExerciseProgression,
+  type RuleOption,
+} from "@/lib/plans/progression";
 import type { DayEditorItem } from "@/lib/plans/queries";
 import { cn } from "@/lib/utils";
 import { saveDay, type DaySaveResult } from "../../../actions";
@@ -45,16 +51,22 @@ export function DayEditor({
   planId,
   dayId,
   initialItems,
+  initialProgressions,
+  rules,
   exercises,
   equipment,
 }: {
   planId: string;
   dayId: string;
   initialItems: DayEditorItem[];
+  /** The plan's progression settings by exercise id (shared by every day of the plan). */
+  initialProgressions: Record<string, ExerciseProgression>;
+  rules: RuleOption[];
   exercises: LibraryExercise[];
   equipment: EquipmentOption[];
 }) {
   const [items, setItems] = useState(initialItems);
+  const [progressions, setProgressions] = useState(initialProgressions);
   const [selected, setSelected] = useState<string[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -62,23 +74,25 @@ export function DayEditor({
   const [pending, startTransition] = useTransition();
 
   // After a save the server sends the day again (new items now have ids): start from it.
-  const signature = JSON.stringify(initialItems);
+  const signature = JSON.stringify([initialItems, initialProgressions]);
   const [baseline, setBaseline] = useState(signature);
   if (baseline !== signature) {
     setBaseline(signature);
     setItems(initialItems);
+    setProgressions(initialProgressions);
     setSelected([]);
   }
-  const dirty = JSON.stringify(items) !== signature;
+  const dirty = JSON.stringify([items, progressions]) !== signature;
 
   // Next keeps visited pages mounted but hidden (<Activity>): drop unsaved edits on leave.
-  const latest = useRef(initialItems);
+  const latest = useRef({ initialItems, initialProgressions });
   useLayoutEffect(() => {
-    latest.current = initialItems;
+    latest.current = { initialItems, initialProgressions };
   });
   useLayoutEffect(() => {
     return () => {
-      setItems(latest.current);
+      setItems(latest.current.initialItems);
+      setProgressions(latest.current.initialProgressions);
       setSelected([]);
       setEditing(null);
       setPicking(false);
@@ -91,10 +105,17 @@ export function DayEditor({
     setResult(null);
   }
 
-  function applyValues(key: string, values: PrescriptionValues) {
-    update(items.map((item) => (item.key === key ? { ...item, values } : item)));
+  function applyValues(
+    item: DayEditorItem,
+    values: PrescriptionValues,
+    progression: ExerciseProgression,
+  ) {
+    update(items.map((i) => (i.key === item.key ? { ...i, values } : i)));
+    setProgressions((current) => ({ ...current, [item.exerciseId]: progression }));
     setEditing(null);
   }
+
+  const progressionOf = (exerciseId: string) => progressions[exerciseId] ?? defaultProgression;
 
   function toggleSelected(key: string) {
     setSelected((current) =>
@@ -109,8 +130,15 @@ export function DayEditor({
       superset_group: item.supersetGroup,
       ...item.values,
     }));
+    // Only the settings changed here: another day may have changed other exercises meanwhile.
+    const changed = Object.entries(progressions)
+      .filter(
+        ([id, p]) =>
+          JSON.stringify(p) !== JSON.stringify(initialProgressions[id] ?? defaultProgression),
+      )
+      .map(([id, p]) => ({ exercise_id: id, rule_id: p.ruleId, params: paramsOf(p) }));
     startTransition(async () => {
-      setResult(await saveDay(planId, dayId, JSON.stringify(payload)));
+      setResult(await saveDay(planId, dayId, JSON.stringify(payload), JSON.stringify(changed)));
     });
   }
 
@@ -258,7 +286,9 @@ export function DayEditor({
         <PrescriptionSheet
           key={editingItem.key}
           item={editingItem}
-          onApply={(values) => applyValues(editingItem.key, values)}
+          progression={progressionOf(editingItem.exerciseId)}
+          rules={rules}
+          onApply={(values, progression) => applyValues(editingItem, values, progression)}
           onClose={() => setEditing(null)}
         />
       ) : null}

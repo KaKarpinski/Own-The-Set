@@ -95,6 +95,15 @@ function amountLimitMessage(unit: ConditionUnit): string {
   return `Najwyżej ${maxAmount.kg} kg.`;
 }
 
+/** Why an increase or decrease amount is not allowed, or null when it is. */
+export function amountIssue(amount: number, unit: ConditionUnit): string | null {
+  if (!Number.isFinite(amount)) return "Podaj liczbę.";
+  if (amount <= 0) return "Podaj liczbę większą od zera.";
+  if (amount > maxAmount[unit]) return amountLimitMessage(unit);
+  if (unit === "step" && !Number.isInteger(amount)) return "Liczba skoków musi być całkowita.";
+  return null;
+}
+
 export const conditionSchema = z
   .object({
     reps: z.enum(repStates).optional(),
@@ -112,21 +121,8 @@ export const conditionSchema = z
       });
     }
     if (condition.action === "keep") return;
-    if (condition.amount <= 0) {
-      ctx.addIssue({ code: "custom", path: ["amount"], message: "Podaj liczbę większą od zera." });
-    } else if (condition.amount > maxAmount[condition.unit]) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["amount"],
-        message: amountLimitMessage(condition.unit),
-      });
-    } else if (condition.unit === "step" && !Number.isInteger(condition.amount)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["amount"],
-        message: "Liczba skoków musi być całkowita.",
-      });
-    }
+    const issue = amountIssue(condition.amount, condition.unit);
+    if (issue) ctx.addIssue({ code: "custom", path: ["amount"], message: issue });
   });
 
 /** Actions a rule may use at most once: the exercise in a plan sets one amount for each. */

@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/auth/session";
 import { parseDayItems } from "@/lib/plans/day";
 import { dayLabels } from "@/lib/plans/format";
 import { parseNewPlanForm, parsePlanSettingsForm, type PlanFieldErrors } from "@/lib/plans/form";
+import { parseDayProgressions } from "@/lib/plans/progression";
 import { createClient } from "@/lib/supabase/server";
 
 export type PlanFormState = { errors: PlanFieldErrors; message: string | null; saved: boolean };
@@ -77,19 +78,25 @@ export async function savePlanSettings(
 
 export type DaySaveResult = { saved: boolean; message: string | null };
 
-/** Saves the whole day from the editor in one transaction (save_plan_day). */
+/** Saves the whole day and its exercises' progression settings in one transaction (save_plan_day). */
 export async function saveDay(
   planId: string,
   dayId: string,
   itemsJson: string,
+  progressionsJson: string,
 ): Promise<DaySaveResult> {
   await requireRole("trainer", `${PLANS}/${planId}/days/${dayId}`);
   const items = parseDayItems(itemsJson);
-  if (!items || !/^[0-9a-f-]{36}$/i.test(dayId)) {
+  const progressions = parseDayProgressions(progressionsJson);
+  if (!items || !progressions || !/^[0-9a-f-]{36}$/i.test(dayId)) {
     return { saved: false, message: "Nie udało się odczytać zmian. Odśwież stronę." };
   }
   const supabase = await createClient();
-  const { error } = await supabase.rpc("save_plan_day", { p_day_id: dayId, p_items: items });
+  const { error } = await supabase.rpc("save_plan_day", {
+    p_day_id: dayId,
+    p_items: items,
+    p_progressions: progressions,
+  });
   if (error) {
     const known = error.code === "22023" || error.code === "42501";
     return {

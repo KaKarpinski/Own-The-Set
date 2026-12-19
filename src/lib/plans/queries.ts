@@ -2,6 +2,7 @@ import "server-only";
 import type { createClient } from "@/lib/supabase/server";
 import type { LoadType } from "@/lib/exercises/library";
 import type { PrescriptionValues } from "./day";
+import { progressionFromRow, type ExerciseProgression } from "./progression";
 import type { PlanStatus, PrescriptionSummaryInput } from "./format";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -239,4 +240,19 @@ export async function loadPlanDay(
         };
       }),
   };
+}
+
+/** The plan's progression settings by exercise id (exercises without one are missing). */
+export async function loadPlanProgressions(
+  supabase: Supabase,
+  planId: string,
+): Promise<Record<string, ExerciseProgression>> {
+  const { data, error } = await supabase
+    .from("plan_exercise_progressions")
+    .select("exercise_id, rule_id, params")
+    .eq("plan_id", planId);
+  if (error) throw new Error(`Could not load the plan's progressions: ${error.message}`);
+  return Object.fromEntries(
+    data.map((row) => [row.exercise_id, progressionFromRow(row.rule_id, row.params)]),
+  );
 }

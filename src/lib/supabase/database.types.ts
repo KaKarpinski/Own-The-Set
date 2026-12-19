@@ -142,6 +142,59 @@ export type Database = {
           },
         ];
       };
+      plan_exercise_progressions: {
+        Row: {
+          created_at: string;
+          exercise_id: string;
+          id: string;
+          params: NonNullable<Json>;
+          plan_id: string;
+          rule_id: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          exercise_id: string;
+          id?: string;
+          params?: NonNullable<Json>;
+          plan_id: string;
+          rule_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          created_at?: string;
+          exercise_id?: string;
+          id?: string;
+          params?: NonNullable<Json>;
+          plan_id?: string;
+          rule_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "plan_exercise_progressions_exercise_id_fkey";
+            columns: ["exercise_id"];
+            isOneToOne: false;
+            referencedRelation: "exercises";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "plan_exercise_progressions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "plans";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "plan_exercise_progressions_rule_id_fkey";
+            columns: ["rule_id"];
+            isOneToOne: false;
+            referencedRelation: "progression_rules";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       plan_weeks: {
         Row: {
           id: string;
@@ -717,7 +770,10 @@ export type Database = {
           trainer_name: string;
         }[];
       };
-      save_plan_day: { Args: { p_day_id: string; p_items: Json }; Returns: undefined };
+      save_plan_day: {
+        Args: { p_day_id: string; p_items: Json; p_progressions?: Json };
+        Returns: undefined;
+      };
       set_default_progression_rule: { Args: { p_rule_id: string }; Returns: undefined };
       start_workout: {
         Args: {

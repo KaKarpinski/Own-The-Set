@@ -11,22 +11,44 @@ import {
   type PrescriptionDraft,
   type PrescriptionValues,
 } from "@/lib/plans/day";
+import {
+  effectiveRule,
+  parseProgressionDraft,
+  toProgressionDraft,
+  type ExerciseProgression,
+  type ProgressionDraft,
+  type ProgressionErrors,
+  type RuleOption,
+} from "@/lib/plans/progression";
 import type { DayEditorItem } from "@/lib/plans/queries";
 import { NumberStepper } from "../../../number-stepper";
 import { Modal } from "@/components/modal";
+import { ProgressionFields } from "./progression-fields";
 
-/** Bottom sheet with one exercise's prescription: sets, reps or time, RIR, rest, tempo, kg. */
+/**
+ * Bottom sheet with one exercise's prescription (sets, reps or time, RIR, rest, tempo, kg) and,
+ * for exercises with a weight, its progression rule in the plan.
+ */
 export function PrescriptionSheet({
   item,
+  progression,
+  rules,
   onApply,
   onClose,
 }: {
   item: DayEditorItem;
-  onApply: (values: PrescriptionValues) => void;
+  progression: ExerciseProgression;
+  rules: RuleOption[];
+  onApply: (values: PrescriptionValues, progression: ExerciseProgression) => void;
   onClose: () => void;
 }) {
   const [draft, setDraft] = useState<PrescriptionDraft>(() => toDraft(item.values));
   const [errors, setErrors] = useState<DraftErrors>({});
+  const [progressionDraft, setProgressionDraft] = useState<ProgressionDraft>(() =>
+    toProgressionDraft(progression, effectiveRule(progression, rules)),
+  );
+  const [progressionErrors, setProgressionErrors] = useState<ProgressionErrors>({});
+  const weighted = usesWeight(item.loadType);
   const uid = useId();
   const fid = (name: string) => `${uid}-${name}`;
   const timed = item.loadType === "time";
@@ -36,8 +58,13 @@ export function PrescriptionSheet({
 
   function apply() {
     const result = parseDraft(draft, item.loadType);
-    if (result.ok) onApply(result.values);
-    else setErrors(result.errors);
+    // Exercises without a weight get no suggestions: their setting stays as it is.
+    const next = weighted
+      ? parseProgressionDraft(progressionDraft, rules)
+      : { ok: true as const, value: progression };
+    setErrors(result.ok ? {} : result.errors);
+    setProgressionErrors(next.ok ? {} : next.errors);
+    if (result.ok && next.ok) onApply(result.values, next.value);
   }
 
   const field = (
@@ -119,7 +146,7 @@ export function PrescriptionSheet({
           {field("tempo", "Tempo", { inputMode: "text", placeholder: "np. 3121" })}
         </div>
 
-        {usesWeight(item.loadType)
+        {weighted
           ? field(
               "weightKg",
               item.loadType === "weight_per_hand"
@@ -147,6 +174,16 @@ export function PrescriptionSheet({
           />
           <FieldError id={fid("error-notes")} message={errors.notes} />
         </div>
+
+        {weighted ? (
+          <ProgressionFields
+            draft={progressionDraft}
+            onChange={setProgressionDraft}
+            errors={progressionErrors}
+            rules={rules}
+            fid={fid}
+          />
+        ) : null}
 
         <div className="sticky bottom-0 -mx-5 -mb-5 border-t bg-card px-5 py-3">
           <button type="submit" className={saveButtonClass}>
