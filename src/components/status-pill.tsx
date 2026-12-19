@@ -1,12 +1,13 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type PillTone = "muted" | "primary" | "outline";
+export type PillTone = "muted" | "primary" | "outline" | "note";
 
 const tones: Record<PillTone, string> = {
   muted: "bg-secondary text-muted-foreground",
   primary: "bg-primary-tint text-primary",
   outline: "border border-border text-muted-foreground",
+  note: "bg-warmup/10 text-warmup",
 };
 
 /** Small rounded status label (plan status, workout status, "notatka"). */

@@ -1,4 +1,5 @@
 import { plural } from "@/lib/plans/format";
+import type { LoadType } from "@/lib/progression/types";
 import type { Database } from "@/lib/supabase/database.types";
 
 // What the trainer reads about an athlete's workouts. Pure functions, no Supabase or React.
@@ -68,4 +69,85 @@ export function summarizeWorkout(input: WorkoutNotesInput): {
       input.exercises.some((e) => hasText(e.note)) ||
       sets.some((s) => hasText(s.note)),
   };
+}
+
+// ---------------------------------------------------------------------------
+// One workout in detail
+// ---------------------------------------------------------------------------
+
+export type ReviewLog = {
+  id: string;
+  setNo: number;
+  kind: "warmup" | "working";
+  weightKg: number | null;
+  reps: number | null;
+  durationS: number | null;
+  rir: number | null;
+  suggestedWeight: number | null;
+  suggestedReps: number | null;
+  followedSuggestion: boolean | null;
+  note: string | null;
+};
+
+export type SuggestionOutcome =
+  { kind: "accepted" } | { kind: "changed"; suggested: string | null } | null;
+
+export type ReviewSetRow = {
+  id: string;
+  /** "R1" for warm-ups, "1", "2"… for working sets, as on the workout screen. */
+  label: string;
+  kind: "warmup" | "working";
+  values: string;
+  rir: string | null;
+  suggestion: SuggestionOutcome;
+  note: string | null;
+};
+
+const kgFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2, useGrouping: false });
+
+/** "70 kg × 8", "+10 kg × 6", "× 12", "45 s"; "–" when nothing was entered. */
+export function setValuesText(
+  loadType: LoadType,
+  set: { weightKg: number | null; reps: number | null; durationS: number | null },
+): string {
+  if (loadType === "time") return set.durationS !== null ? `${set.durationS} s` : "–";
+  const reps = set.reps !== null ? `× ${set.reps}` : null;
+  const weight =
+    loadType === "bodyweight" || set.weightKg === null
+      ? null
+      : `${loadType === "bodyweight_plus" ? "+" : ""}${kgFormat.format(set.weightKg)} kg`;
+  return [weight, reps].filter(Boolean).join(" ") || "–";
+}
+
+/** Logged sets in the order the athlete did them, labelled like the workout screen. */
+export function reviewSetRows(logs: ReviewLog[], loadType: LoadType): ReviewSetRow[] {
+  let warmups = 0;
+  let working = 0;
+  return [...logs]
+    .sort((a, b) => a.setNo - b.setNo)
+    .map((log) => {
+      const label = log.kind === "warmup" ? `R${++warmups}` : String(++working);
+      const suggested =
+        log.suggestedWeight === null && log.suggestedReps === null
+          ? null
+          : setValuesText(loadType, {
+              weightKg: log.suggestedWeight,
+              reps: log.suggestedReps,
+              durationS: null,
+            });
+      return {
+        id: log.id,
+        label,
+        kind: log.kind,
+        values: setValuesText(loadType, log),
+        rir: log.rir === null ? null : log.rir >= 4 ? "4+" : String(log.rir),
+        suggestion:
+          log.followedSuggestion === null
+            ? null
+            : log.followedSuggestion
+              ? { kind: "accepted" as const }
+              : { kind: "changed" as const, suggested },
+        note: log.note?.trim() || null,
+      };
+    });
 }

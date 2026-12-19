@@ -36,6 +36,12 @@ export type SetRow = {
 
 export type ExerciseState = Omit<WorkoutExerciseData, "logs"> & { rows: SetRow[] };
 
+/** What the guideline line needs: the prescription and the exercise done. */
+export type GuidelineSource = {
+  prescription: ExerciseState["prescription"];
+  exercise: Pick<ExerciseInfo, "loadType" | "equipmentName">;
+};
+
 export type SessionState = { rule: RuleInput | null; exercises: ExerciseState[] };
 
 export type SetLogWrite = LoggedSet & { workoutExerciseId: string };
@@ -143,7 +149,7 @@ export function initSession(data: WorkoutData, newId: NewId): SessionState {
 // Suggestions and displayed values
 // ---------------------------------------------------------------------------
 
-export function prescriptionInput(exercise: ExerciseState): PrescriptionInput {
+export function prescriptionInput(exercise: GuidelineSource): PrescriptionInput {
   const p = exercise.prescription;
   return {
     loadType: exercise.exercise.loadType,
@@ -536,7 +542,7 @@ export function nextUpText(state: SessionState): string {
 }
 
 /** Target RIR shown in the set table ("2" or "1–2"); null when the plan has none. */
-export function rirTargetText(exercise: ExerciseState): string | null {
+export function rirTargetText(exercise: GuidelineSource): string | null {
   const { rirMin, rirMax } = exercise.prescription;
   if (rirMin === null && rirMax === null) return null;
   if (rirMin === null || rirMax === null || rirMin === rirMax) return String(rirMin ?? rirMax);
@@ -549,7 +555,7 @@ export function rirTargetValue(exercise: ExerciseState): number | null {
 }
 
 /** "Sztanga · 3 serie · 8–12 powt. · RIR 2 · przerwa 120 s · tempo 3121" */
-export function guidelineText(exercise: ExerciseState): string {
+export function guidelineText(exercise: GuidelineSource): string {
   const p = exercise.prescription;
   const parts: string[] = [];
   if (exercise.exercise.equipmentName) parts.push(exercise.exercise.equipmentName);

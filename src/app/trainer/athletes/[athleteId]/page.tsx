@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { BackLink } from "@/components/back-link";
 import { AppHeader, Card, PageShell, PageSkeleton } from "@/components/page-shell";
-import { StatusPill, type PillTone } from "@/components/status-pill";
+import { StatusPill } from "@/components/status-pill";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -14,9 +14,9 @@ import {
   workoutDayLabel,
   workoutDurationLabel,
   workoutStatusLabels,
-  type WorkoutStatus,
 } from "@/lib/workout/review";
 import { loadAthleteWorkouts, type TrainerWorkoutItem } from "@/lib/workout/trainer-queries";
+import { workoutStatusTones } from "./workout-status";
 
 export const metadata: Metadata = { title: "Podopieczny · Own The Set" };
 
@@ -71,6 +71,7 @@ async function Athlete({ params }: Pick<Props, "params">) {
             {workouts.map((workout) => (
               <WorkoutRow
                 key={workout.id}
+                athleteId={athlete.id}
                 workout={workout}
                 showPlan={workout.planName !== null && workout.planName !== activePlan?.name}
               />
@@ -86,44 +87,53 @@ async function Athlete({ params }: Pick<Props, "params">) {
   );
 }
 
-const statusTones: Record<WorkoutStatus, PillTone> = {
-  finished: "muted",
-  in_progress: "primary",
-  abandoned: "outline",
-};
-
-function WorkoutRow({ workout, showPlan }: { workout: TrainerWorkoutItem; showPlan: boolean }) {
+function WorkoutRow({
+  athleteId,
+  workout,
+  showPlan,
+}: {
+  athleteId: string;
+  workout: TrainerWorkoutItem;
+  showPlan: boolean;
+}) {
   const duration = workoutDurationLabel(workout.startedAt, workout.finishedAt);
   return (
-    <li className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <span className="font-semibold">{workoutDayLabel(workout.weekNo, workout.dayLabel)}</span>
-          <span className="text-sm text-muted-foreground">
-            {formatWorkoutStart(workout.startedAt)}
-            {duration ? <span className="whitespace-nowrap"> · {duration}</span> : null}
-          </span>
-          {showPlan ? (
-            <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
-              {workout.planName}
+    <li className="py-1 first:pt-0 last:pb-0">
+      <Link
+        href={`/trainer/athletes/${athleteId}/workouts/${workout.id}`}
+        className="-mx-2 flex flex-col gap-2 rounded-xl px-2 py-2 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <span className="font-semibold">
+              {workoutDayLabel(workout.weekNo, workout.dayLabel)}
             </span>
+            <span className="text-sm text-muted-foreground">
+              {formatWorkoutStart(workout.startedAt)}
+              {duration ? <span className="whitespace-nowrap"> · {duration}</span> : null}
+            </span>
+            {showPlan ? (
+              <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
+                {workout.planName}
+              </span>
+            ) : null}
+          </div>
+          <StatusPill tone={workoutStatusTones[workout.status]}>
+            {workoutStatusLabels[workout.status]}
+          </StatusPill>
+        </div>
+        <div className="flex items-center gap-2 text-sm">
+          <span className="font-numeric text-muted-foreground">
+            {workingSetsLabel(workout.workingSets)}
+          </span>
+          {workout.hasNote ? (
+            <StatusPill tone="note">
+              <MessageSquareText aria-hidden className="size-3.5" />
+              Notatka
+            </StatusPill>
           ) : null}
         </div>
-        <StatusPill tone={statusTones[workout.status]}>
-          {workoutStatusLabels[workout.status]}
-        </StatusPill>
-      </div>
-      <div className="flex items-center gap-2 text-sm">
-        <span className="font-numeric text-muted-foreground">
-          {workingSetsLabel(workout.workingSets)}
-        </span>
-        {workout.hasNote ? (
-          <StatusPill tone="primary">
-            <MessageSquareText aria-hidden className="size-3.5" />
-            Notatka
-          </StatusPill>
-        ) : null}
-      </div>
+      </Link>
     </li>
   );
 }
