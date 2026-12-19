@@ -65,6 +65,7 @@ function session(exercises: WorkoutExerciseData[] = [exercise()]): SessionState 
   const data: WorkoutData = {
     id: "w-1",
     athleteId: "a-1",
+    planDayId: "day-a",
     status: "in_progress",
     startedAt: "2026-12-19T10:00:00Z",
     finishedAt: null,
@@ -157,6 +158,17 @@ describe("workout session", () => {
     const typed = setRowField(state, "we-1", state.exercises[0].rows[0].id, "reps", "8");
     expect(completeRow(typed, "we-1", typed.exercises[0].rows[0].id)).toEqual({
       error: "Wpisz ciężar.",
+    });
+  });
+
+  it("refuses values the database would reject", () => {
+    const state = session();
+    const rowId = state.exercises[0].rows[0].id;
+    const tooManyReps = setRowField(state, "we-1", rowId, "reps", "8888");
+    expect(completeRow(tooManyReps, "we-1", rowId)).toEqual({ error: "Najwyżej 500 powtórzeń." });
+    const tooHeavy = setRowField(state, "we-1", rowId, "weight", "12000");
+    expect(completeRow(tooHeavy, "we-1", rowId)).toEqual({
+      error: "Ciężar może mieć najwyżej 9999,99 kg.",
     });
   });
 

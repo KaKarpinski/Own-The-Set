@@ -4,17 +4,30 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Play } from "lucide-react";
 import { newId } from "@/lib/ids";
+import { offlineDb } from "@/lib/offline/db";
 import { createClient } from "@/lib/supabase/client";
+import { workoutFromPack } from "@/lib/workout/day-pack";
+import { findOpenWorkout, saveLocalWorkout } from "@/lib/workout/local";
 import { startWorkout } from "@/lib/workout/persist";
+import { initSession } from "@/lib/workout/session";
+import { workoutQueue } from "@/lib/workout/sync";
 import { cn } from "@/lib/utils";
 
-/** Starts the day's workout with an id made on the phone, then opens the workout screen. */
+/**
+ * Starts the day's workout with an id made on the phone, then opens the workout screen.
+ * With the day packed on the phone (src/lib/workout/day-pack.ts) the workout is built here and
+ * its start goes through the outbox, so it works without the network; otherwise the start is
+ * sent straight away. A workout of this day already started on the phone and not finished is
+ * opened instead: the home may not know it yet.
+ */
 export function StartWorkoutButton({
   dayId,
+  athleteId,
   label,
   primary,
 }: {
   dayId: string;
+  athleteId: string;
   label: string;
   primary: boolean;
 }) {
@@ -26,11 +39,41 @@ export function StartWorkoutButton({
     setPending(true);
     setError(null);
     const workoutId = newId();
+    let packed = false;
     try {
-      await startWorkout(createClient(), workoutId, dayId);
+      const db = offlineDb();
+      const open = await findOpenWorkout(db.workouts, athleteId, dayId).catch(() => null);
+      if (open) {
+        router.push(`/app/workouts/${open.id}`);
+        return;
+      }
+      const pack = await db.dayPacks.get(dayId).catch(() => undefined);
+      if (pack?.athleteId === athleteId) {
+        packed = true;
+        const startedAt = new Date().toISOString();
+        const { workout, exerciseIds } = workoutFromPack(pack, workoutId, startedAt, newId);
+        await saveLocalWorkout(db.workouts, {
+          id: workoutId,
+          athleteId,
+          workout,
+          library: pack.library,
+          state: initSession(workout, newId),
+          finishedAt: null,
+        });
+        await workoutQueue().enqueue([
+          { type: "startWorkout", workoutId, planDayId: dayId, startedAt, exerciseIds },
+        ]);
+      } else {
+        await startWorkout(createClient(), workoutId, dayId);
+      }
       router.push(`/app/workouts/${workoutId}`);
     } catch {
-      setError("Nie udało się rozpocząć treningu. Spróbuj ponownie.");
+      // Only the next day is packed on the phone; any other day needs the network to start.
+      setError(
+        !packed && !navigator.onLine
+          ? "Ten dzień nie jest zapisany na telefonie. Rozpocznij go, gdy wróci sieć."
+          : "Nie udało się rozpocząć treningu. Spróbuj ponownie.",
+      );
       setPending(false);
     }
   }

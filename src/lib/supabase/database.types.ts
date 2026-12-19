@@ -719,7 +719,15 @@ export type Database = {
       };
       save_plan_day: { Args: { p_day_id: string; p_items: Json }; Returns: undefined };
       set_default_progression_rule: { Args: { p_rule_id: string }; Returns: undefined };
-      start_workout: { Args: { p_plan_day_id: string; p_workout_id: string }; Returns: string };
+      start_workout: {
+        Args: {
+          p_exercise_ids?: Json;
+          p_plan_day_id: string;
+          p_started_at?: string;
+          p_workout_id: string;
+        };
+        Returns: string;
+      };
     };
     Enums: {
       load_type: "weight_total" | "weight_per_hand" | "bodyweight" | "bodyweight_plus" | "time";

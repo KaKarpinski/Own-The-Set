@@ -248,12 +248,23 @@ export function setRowField(
 
 export type CompleteResult = Change | { error: string };
 
-function missingValue(exercise: ExerciseState, values: SetLog): string | null {
+/** Upper limits of the `set_logs` check constraints; a set outside them would never save. */
+export const SET_LIMITS = { reps: 500, durationS: 7200, weightKg: 9999.99, rows: 50 } as const;
+
+function invalidValue(exercise: ExerciseState, values: SetLog): string | null {
   const loadType = exercise.exercise.loadType;
-  if (loadType === "time") return values.durationS === null ? "Wpisz czas w sekundach." : null;
+  if (loadType === "time") {
+    if (values.durationS === null) return "Wpisz czas w sekundach.";
+    if (values.durationS > SET_LIMITS.durationS) return "Czas może mieć najwyżej 7200 s.";
+    return null;
+  }
   if (values.reps === null) return "Wpisz liczbę powtórzeń.";
+  if (values.reps > SET_LIMITS.reps) return "Najwyżej 500 powtórzeń.";
   if ((loadType === "weight_total" || loadType === "weight_per_hand") && values.weightKg === null) {
     return "Wpisz ciężar.";
+  }
+  if (values.weightKg !== null && values.weightKg > SET_LIMITS.weightKg) {
+    return "Ciężar może mieć najwyżej 9999,99 kg.";
   }
   return null;
 }
@@ -270,7 +281,7 @@ export function completeRow(
   const suggestion = row.kind === "working" ? suggestionFor(exercise, state.rule) : null;
   const shown = displayedValues(row, suggestion);
   const values = rowToSetLog({ ...row, ...shown });
-  const error = missingValue(exercise, values);
+  const error = invalidValue(exercise, values);
   if (error) return { error };
 
   const followed =
@@ -378,6 +389,7 @@ export function addRow(
   newId: NewId,
 ): SessionState {
   return updateExercise(state, exerciseId, (exercise) => {
+    if (exercise.rows.length >= SET_LIMITS.rows) return exercise;
     const row = pendingRow(kind, newId);
     if (kind === "working") return { ...exercise, rows: [...exercise.rows, row] };
     const lastWarmup = exercise.rows.findLastIndex((r) => r.kind === "warmup");

@@ -331,6 +331,7 @@ export function FinishSheet({
   planned,
   elapsed,
   pending,
+  waiting,
   error,
   onConfirm,
   onClose,
@@ -339,6 +340,8 @@ export function FinishSheet({
   planned: number;
   elapsed: string | null;
   pending: boolean;
+  /** The finish is stored on the phone and waits for the network. */
+  waiting: boolean;
   error: string | null;
   onConfirm: () => void;
   onClose: () => void;
@@ -359,21 +362,30 @@ export function FinishSheet({
             {error}
           </p>
         ) : null}
+        {waiting ? (
+          <p role="status" className="rounded-field bg-secondary px-4 py-3 text-sm">
+            Brak połączenia. Trening jest zakończony na telefonie i zostanie wysłany, gdy wróci
+            sieć.
+          </p>
+        ) : null}
         <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-12 flex-1 rounded-[14px] border border-[#3A3D31] bg-card text-[15px] font-semibold hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-          >
-            Wróć do treningu
-          </button>
+          {waiting ? null : (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={onClose}
+              className="h-12 flex-1 rounded-[14px] border border-[#3A3D31] bg-card text-[15px] font-semibold hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
+            >
+              Wróć do treningu
+            </button>
+          )}
           <button
             type="button"
             onClick={onConfirm}
             disabled={pending}
             className="h-12 flex-1 rounded-[14px] bg-primary text-[15px] font-bold text-primary-foreground hover:bg-primary/85 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60"
           >
-            {pending ? "Kończę…" : "Zakończ"}
+            {waiting ? "Czeka na sieć…" : pending ? "Kończę…" : "Zakończ"}
           </button>
         </div>
       </SheetBody>

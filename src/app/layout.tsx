@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Space_Grotesk } from "next/font/google";
+import { SerwistProvider } from "@serwist/turbopack/react";
 import "./globals.css";
 
 const inter = Inter({
@@ -7,7 +8,7 @@ const inter = Inter({
   subsets: ["latin", "latin-ext"],
 });
 
-// Liczby: timer, kg, powtórzenia, RIR (klasa `font-numeric`).
+// Numbers: timer, kg, reps, RIR (the `font-numeric` class).
 const spaceGrotesk = Space_Grotesk({
   variable: "--font-space-grotesk",
   subsets: ["latin", "latin-ext"],
@@ -16,6 +17,8 @@ const spaceGrotesk = Space_Grotesk({
 export const metadata: Metadata = {
   title: "Own The Set",
   description: "Plan treningowy od trenera, logowanie serii i podpowiedzi ciężaru.",
+  icons: { apple: "/icons/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Own The Set", statusBarStyle: "black" },
 };
 
 export const viewport: Viewport = {
@@ -29,7 +32,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="pl"
       className={`${inter.variable} ${spaceGrotesk.variable} dark h-full antialiased`}
     >
-      <body className="flex min-h-full flex-col">{children}</body>
+      <body className="flex min-h-full flex-col">
+        {/* Step 7.6: the service worker for offline reloads; off in dev, where it would cache HMR builds. */}
+        <SerwistProvider
+          swUrl="/serwist/sw.js"
+          disable={process.env.NODE_ENV === "development"}
+          cacheOnNavigation={false}
+          reloadOnOnline={false}
+        >
+          {children}
+        </SerwistProvider>
+      </body>
     </html>
   );
 }

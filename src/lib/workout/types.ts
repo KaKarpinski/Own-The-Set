@@ -74,6 +74,8 @@ export type WorkoutExerciseData = {
 export type WorkoutData = {
   id: string;
   athleteId: string;
+  /** The plan day it was started from; null when that day was deleted. */
+  planDayId: string | null;
   status: "in_progress" | "finished" | "abandoned";
   startedAt: string;
   finishedAt: string | null;
@@ -81,4 +83,27 @@ export type WorkoutData = {
   dayLabel: string | null;
   rule: RuleInput | null;
   exercises: WorkoutExerciseData[];
+};
+
+/**
+ * Everything needed to start a plan day on the phone without the network: what start_workout
+ * copies into the workout (the prescriptions) plus what the screen loads with it (exercises,
+ * rule, history, substitute library). The athlete home keeps the next day's pack in IndexedDB.
+ */
+export type DayPack = {
+  planDayId: string;
+  athleteId: string;
+  weekNo: number;
+  dayLabel: string;
+  rule: RuleInput | null;
+  exercises: {
+    prescriptionId: string;
+    position: number;
+    prescription: PrescriptionSnapshot;
+    exercise: ExerciseInfo;
+    /** Latest first, at most two. */
+    history: HistorySession[];
+  }[];
+  library: ExerciseInfo[];
+  packedAt: string;
 };
