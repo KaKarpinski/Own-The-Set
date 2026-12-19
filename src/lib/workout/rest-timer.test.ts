@@ -6,6 +6,7 @@ import {
   remainingShare,
   restPhase,
   restSource,
+  shouldAlert,
   startRest,
   suggestedRestS,
 } from "./rest-timer";
@@ -153,5 +154,23 @@ describe("rest timer", () => {
     expect(minus.endsAt).toBe(t0 + 10_000);
     expect(minus.totalS).toBe(15);
     expect(restPhase(minus, t0 + 10_000)).toBe("over");
+  });
+});
+
+describe("end of rest signal", () => {
+  const t0 = 1_000_000;
+  const timer = startRest(exercise("squat", { restS: 60 }), t0);
+
+  it("signals once when the rest is over, also long after the end (locked screen)", () => {
+    expect(shouldAlert(null, t0, null)).toBe(false);
+    expect(shouldAlert(timer, t0 + 59_000, null)).toBe(false);
+    expect(shouldAlert(timer, t0 + 60_000, null)).toBe(true);
+    expect(shouldAlert(timer, t0 + 600_000, null)).toBe(true);
+    expect(shouldAlert(timer, t0 + 61_000, timer.endsAt)).toBe(false);
+  });
+
+  it("signals again for a new or extended rest", () => {
+    const longer = adjustRest(timer, 15, t0 + 10_000);
+    expect(shouldAlert(longer, t0 + 75_000, timer.endsAt)).toBe(true);
   });
 });

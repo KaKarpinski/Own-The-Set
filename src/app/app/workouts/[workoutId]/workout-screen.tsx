@@ -30,13 +30,7 @@ import {
   type ExerciseState,
   type SessionState,
 } from "@/lib/workout/session";
-import {
-  adjustRest,
-  restSource,
-  startRest,
-  suggestedRestS,
-  type RestTimer,
-} from "@/lib/workout/rest-timer";
+import { suggestedRestS } from "@/lib/workout/rest-timer";
 import { useSyncStatus, workoutQueue } from "@/lib/workout/sync";
 import type { ExerciseInfo, WorkoutData } from "@/lib/workout/types";
 import type { SyncStatus } from "@/lib/offline/sync-queue";
@@ -45,6 +39,8 @@ import { ExerciseCard, type CardActions } from "./exercise-card";
 import { RestTimerPanel } from "./rest-timer";
 import { FinishSheet, HistorySheet, NotesSheet, OptionsSheet, SubstituteSheet } from "./sheets";
 import { formatDuration } from "./time";
+import { useRestTimer } from "./use-rest-timer";
+import { useWakeLock } from "./use-wake-lock";
 
 type Sheet = {
   type: "notes" | "history" | "options" | "substitute" | "finish";
@@ -77,9 +73,25 @@ export function WorkoutScreen({
   const [finishError, setFinishError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const finishedAt = useRef<string | null>(null);
-  const [rest, setRest] = useState<RestTimer | null>(null);
-  // Exercise of the last logged set: its rest (or its superset's) is the one suggested next.
-  const [lastCompletedId, setLastCompletedId] = useState<string | null>(null);
+
+  const startedAt = useMemo(() => new Date(workout.startedAt).getTime(), [workout.startedAt]);
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => {
+    const tickNow = () => setNow(Date.now());
+    const first = setTimeout(tickNow, 0);
+    const tick = setInterval(tickNow, 1000);
+    // Back from a locked screen or another app: show the right time (and signal) at once.
+    document.addEventListener("visibilitychange", tickNow);
+    return () => {
+      clearTimeout(first);
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", tickNow);
+    };
+  }, []);
+
+  const restTimer = useRestTimer(state, now);
+  const { restore: restoreRest } = restTimer;
+  useWakeLock(ready);
 
   // Resume from the copy on the phone, if there is one, before showing anything.
   useEffect(() => {
@@ -90,6 +102,7 @@ export function WorkoutScreen({
         const local = resumable(stored, workout);
         if (!active || !local) return;
         setState(local.state);
+        restoreRest(local.rest, Date.now());
         if (local.finishedAt) {
           finishedAt.current = local.finishedAt;
           setFinishing(true);
@@ -104,7 +117,7 @@ export function WorkoutScreen({
     return () => {
       active = false;
     };
-  }, [workout]);
+  }, [workout, restoreRest]);
 
   /** Stores the copy on the phone with the given state. */
   function saveCopy(next: SessionState, finished: string | null) {
@@ -115,6 +128,7 @@ export function WorkoutScreen({
       library,
       state: next,
       finishedAt: finished,
+      rest: restTimer.saved.current,
     });
   }
 
@@ -122,20 +136,9 @@ export function WorkoutScreen({
   useEffect(() => {
     if (!ready) return;
     saveCopy(state, finishedAt.current).catch(() => setStoreFailed(true));
-    // saveCopy only reads the props and the ref; the state is what triggers a save.
+    // saveCopy only reads the props and the refs; the state and the timer trigger a save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, state]);
-
-  const startedAt = useMemo(() => new Date(workout.startedAt).getTime(), [workout.startedAt]);
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    const first = setTimeout(() => setNow(Date.now()), 0);
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearTimeout(first);
-      clearInterval(tick);
-    };
-  }, []);
+  }, [ready, state, restTimer.rest]);
 
   // The finish was stored while offline: show the summary once everything is sent.
   useEffect(() => {
@@ -176,7 +179,7 @@ export function WorkoutScreen({
         return;
       }
       clearRowError(row.id);
-      setLastCompletedId(exerciseId);
+      restTimer.logged(exerciseId);
       apply(result);
     },
     type(exerciseId, rowId, field, value) {
@@ -208,19 +211,19 @@ export function WorkoutScreen({
   );
   const sheetExercise = state.exercises.find((e) => e.id === sheet?.exerciseId);
   const elapsed = now === null ? null : formatDuration((now - startedAt) / 1000);
-  const restFrom = restSource(state, lastCompletedId);
+  const rest = restTimer.rest.timer;
+  const restFrom = restTimer.source;
   const restName = (id: string | undefined) =>
     state.exercises.find((e) => e.id === id)?.exercise.name ?? null;
 
   // The panel passes the clock at the tap, not the last tick, so the rest starts on time.
   function startRestTimer(at: number) {
-    if (!restFrom) return;
-    setRest(startRest(restFrom, at));
+    restTimer.start(at);
     setNow(at);
   }
 
   function adjustRestTimer(deltaS: number, at: number) {
-    setRest((timer) => (timer ? adjustRest(timer, deltaS, at) : timer));
+    restTimer.adjust(deltaS, at);
     setNow(at);
   }
 
@@ -303,7 +306,7 @@ export function WorkoutScreen({
             suggestedS={suggestedRestS(restFrom)}
             onStart={startRestTimer}
             onAdjust={adjustRestTimer}
-            onStop={() => setRest(null)}
+            onStop={restTimer.stop}
           />
         )}
         <p className="text-center text-[13px] leading-[18px] text-[#C9CBC0]" aria-live="polite">

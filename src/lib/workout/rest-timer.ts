@@ -73,3 +73,21 @@ export function remainingS(timer: RestTimer, now: number): number {
 export function remainingShare(timer: RestTimer, now: number): number {
   return Math.min(1, Math.max(0, (timer.endsAt - now) / (timer.totalS * 1000)));
 }
+
+/** The timer and what it suggests next, kept with the workout copy on the phone. */
+export type RestState = {
+  timer: RestTimer | null;
+  /** Exercise of the last logged set; see `restSource`. */
+  lastCompletedId: string | null;
+};
+
+export const NO_REST: RestState = { timer: null, lastCompletedId: null };
+
+/**
+ * Whether to signal the end of the rest now: once per rest, when it is over and has not been
+ * signalled yet (`alertedEndsAt` is the `endsAt` of the last signalled rest). Also true when the
+ * end passed while the screen was locked: the signal comes when the athlete is back.
+ */
+export function shouldAlert(timer: RestTimer | null, now: number, alertedEndsAt: number | null) {
+  return timer !== null && restPhase(timer, now) === "over" && timer.endsAt !== alertedEndsAt;
+}

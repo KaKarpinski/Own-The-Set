@@ -6,6 +6,7 @@
  */
 import type { Table } from "dexie";
 import type { SyncOp } from "./persist";
+import type { RestState } from "./rest-timer";
 import type { SessionState } from "./session";
 import type { ExerciseInfo, WorkoutData } from "./types";
 
@@ -19,6 +20,8 @@ export type LocalWorkout = {
   state: SessionState;
   /** Set when the athlete finished the workout; the finish may still wait in the outbox. */
   finishedAt: string | null;
+  /** The rest timer, so a reload or a closed app keeps it. Missing in copies saved before it. */
+  rest?: RestState;
   savedAt: string;
 };
 
