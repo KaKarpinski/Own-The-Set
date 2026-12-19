@@ -41,6 +41,12 @@ test("trainer builds a rule, checks it on the example and makes it the default",
     "at_top",
   );
   await expect(page.getByRole("combobox", { name: "Warunek 2: akcja" })).toHaveValue("increase");
+  // A rule has one increase and one decrease: condition 1 cannot become a second increase.
+  await expect(
+    page
+      .getByRole("combobox", { name: "Warunek 1: akcja" })
+      .getByRole("option", { name: "zwiększ" }),
+  ).toBeDisabled();
 
   // The example: 8–12, RIR 2, 70 kg × 6 at RIR 2.
   const own = page.getByRole("group", { name: "Twoja reguła" });
@@ -67,6 +73,17 @@ test("trainer builds a rule, checks it on the example and makes it the default",
   await expect(page.getByRole("combobox", { name: "Warunek 1: powtórzenia" })).toHaveValue(
     "below_range",
   );
+
+  // A rejected save keeps what the builder shows (React must not reset the form).
+  const name = page.getByRole("textbox", { name: "Nazwa reguły" });
+  await name.fill("");
+  await page.getByRole("button", { name: "Zapisz regułę" }).click();
+  await expect(page.getByText("Podaj nazwę reguły.")).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Warunek 2: powtórzenia" })).toHaveValue(
+    "at_top",
+  );
+  await expect(page.getByRole("combobox", { name: "Warunek 2: jednostka" })).toHaveValue("step");
+  await name.fill("Ostrożna progresja");
 
   await page.getByRole("button", { name: "Zapisz regułę" }).click();
   await expect(page).toHaveURL(/\/trainer\/rules$/);

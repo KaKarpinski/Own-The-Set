@@ -6,6 +6,7 @@
  * - `applies`: `next_set` (between sets of a session) or `next_session` (first set of the next
  *   session, judged by the last working set of the previous one);
  * - `conditions`: 1–4 conditions checked in order; the first match wins, none → keep the weight.
+ *   At most one `increase` and one `decrease` (the plan sets one amount for each per exercise).
  *
  * A condition: "if" `reps` (`below_range` | `in_range` | `at_top`) and/or `rir`
  * (`below_target` | `at_target` | `above_target`), joined by "and"; "then" `action`
@@ -128,14 +129,38 @@ export const conditionSchema = z
     }
   });
 
-export const conditionsParamsSchema = z.object({
-  version: z.literal(1),
-  applies: z.enum(appliesValues, "Wybierz, kiedy działa reguła."),
-  conditions: z
-    .array(conditionSchema)
-    .min(1, "Dodaj co najmniej jeden warunek.")
-    .max(MAX_CONDITIONS, `Reguła może mieć najwyżej ${MAX_CONDITIONS} warunki.`),
-});
+/** Actions a rule may use at most once: the exercise in a plan sets one amount for each. */
+export const singleActions = ["increase", "decrease"] as const satisfies readonly ConditionAction[];
+
+export function singleActionMessage(action: (typeof singleActions)[number]): string {
+  return `Reguła może mieć tylko jeden warunek „${actionLabels[action]}”.`;
+}
+
+export const conditionsParamsSchema = z
+  .object({
+    version: z.literal(1),
+    applies: z.enum(appliesValues, "Wybierz, kiedy działa reguła."),
+    conditions: z
+      .array(conditionSchema)
+      .min(1, "Dodaj co najmniej jeden warunek.")
+      .max(MAX_CONDITIONS, `Reguła może mieć najwyżej ${MAX_CONDITIONS} warunki.`),
+  })
+  .superRefine((params, ctx) => {
+    for (const action of singleActions) {
+      let seen = false;
+      params.conditions.forEach((condition, index) => {
+        if (condition.action !== action) return;
+        if (seen) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["conditions", index, "action"],
+            message: singleActionMessage(action),
+          });
+        }
+        seen = true;
+      });
+    }
+  });
 
 export type Condition = z.infer<typeof conditionSchema>;
 export type ConditionsParams = z.infer<typeof conditionsParamsSchema>;
