@@ -157,3 +157,12 @@ GitHub Actions (`.github/workflows/ci.yml`), trzy joby:
 - `Build + E2E (Playwright)`: Chromium against local Supabase (Auth + Mailpit), including the trainer invite flow
 
 Wszystkie trzy powinny być wymagane w rulesecie gałęzi `main`.
+
+## Deployment
+
+Production: https://own-the-set.vercel.app (Vercel, built from `main`).
+
+- **App:** Vercel project `own-the-set`. `vercel.json` runs functions in `fra1` (next to the database) and builds production only: branches get no preview deployments, so nothing but `main` talks to the production database. Node 24 (`engines` in `package.json`). Environment variables, Production only: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Both are public by design (they reach the browser; RLS protects the data). No secret or service-role key is used by the app.
+- **Database:** Supabase project `zwbrgxvyjvretxgxqnax`, region `eu-central-1` (Frankfurt). Migrations and `supabase/seed.sql` were applied with the CLI. New hosted projects do not grant table access to the API roles by default; `20261219031154_grant_api_privileges.sql` grants it explicitly, like the local database.
+- **New migration on production:** after it is merged to `main`, run `pnpm exec supabase db push --remote --dry-run` to see what goes out, then without `--dry-run`. The CLI needs `pnpm exec supabase login` once (in a normal terminal) and `pnpm exec supabase link --project-ref zwbrgxvyjvretxgxqnax`.
+- Branch aliases such as `own-the-set-git-main-….vercel.app` sit behind Vercel login. Share only the production URL.
