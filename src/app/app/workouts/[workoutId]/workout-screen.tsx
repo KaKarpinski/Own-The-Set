@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertCircle, Check, CloudOff, LoaderCircle, X } from "lucide-react";
+import { PageShell, PageSkeleton } from "@/components/page-shell";
 import { newId } from "@/lib/ids";
+import { offlineDb } from "@/lib/offline/db";
 import { prescriptionBadges } from "@/lib/plans/format";
 import { createClient } from "@/lib/supabase/client";
 import { loadExerciseHistory } from "@/lib/workout/history";
+import { resumable, saveLocalWorkout } from "@/lib/workout/local";
 import { effectOps } from "@/lib/workout/persist";
 import {
   addRow,
@@ -44,7 +47,8 @@ type Sheet = {
  * The athlete's workout, after the prototype (docs/ui-references.md): header with the day, time
  * and what is next, exercise cards with the set table, "Zakończ trening" at the bottom.
  * Changes go to the outbox on the phone first and are sent in the background, in order, also
- * after the network comes back.
+ * after the network comes back. The whole state is kept on the phone too (src/lib/workout/local.ts),
+ * so a reload resumes from it instead of the server's data, which may miss unsent changes.
  */
 export function WorkoutScreen({
   workout,
@@ -63,6 +67,44 @@ export function WorkoutScreen({
   const [finishing, setFinishing] = useState(false);
   const [finishWaiting, setFinishWaiting] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const finishedAt = useRef<string | null>(null);
+
+  // Resume from the copy on the phone, if there is one, before showing anything.
+  useEffect(() => {
+    let active = true;
+    offlineDb()
+      .workouts.get(workout.id)
+      .then((stored) => {
+        const local = resumable(stored, workout);
+        if (!active || !local) return;
+        setState(local.state);
+        if (local.finishedAt) {
+          finishedAt.current = local.finishedAt;
+          setFinishing(true);
+          setFinishWaiting(true);
+          setSheet({ type: "finish" });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [workout]);
+
+  // Keep the copy on the phone up to date.
+  useEffect(() => {
+    if (!ready) return;
+    saveLocalWorkout(offlineDb().workouts, {
+      id: workout.id,
+      athleteId: workout.athleteId,
+      state,
+      finishedAt: finishedAt.current,
+    }).catch(() => setStoreFailed(true));
+  }, [ready, state, workout.id, workout.athleteId]);
 
   const startedAt = useMemo(() => new Date(workout.startedAt).getTime(), [workout.startedAt]);
   const [now, setNow] = useState<number | null>(null);
@@ -145,10 +187,17 @@ export function WorkoutScreen({
     setFinishing(true);
     setFinishError(null);
     const queue = workoutQueue();
+    const at = new Date().toISOString();
     try {
-      await queue.enqueue([
-        { type: "finishWorkout", workoutId: workout.id, finishedAt: new Date().toISOString() },
-      ]);
+      // Stored before it is queued, so a reload while it waits shows the finish, not the workout.
+      await saveLocalWorkout(offlineDb().workouts, {
+        id: workout.id,
+        athleteId: workout.athleteId,
+        state,
+        finishedAt: at,
+      });
+      finishedAt.current = at;
+      await queue.enqueue([{ type: "finishWorkout", workoutId: workout.id, finishedAt: at }]);
     } catch {
       setFinishError("Nie udało się zapisać zakończenia na telefonie. Spróbuj ponownie.");
       setFinishing(false);
@@ -172,6 +221,14 @@ export function WorkoutScreen({
     }
     apply(substitute(state, exerciseId, replacement, history?.get(replacement.id) ?? [], newId));
     setSheet(null);
+  }
+
+  if (!ready) {
+    return (
+      <PageShell>
+        <PageSkeleton />
+      </PageShell>
+    );
   }
 
   return (

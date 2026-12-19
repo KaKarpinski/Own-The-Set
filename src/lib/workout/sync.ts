@@ -6,9 +6,10 @@
  * the browser comes back online or the tab becomes visible.
  */
 import { useSyncExternalStore } from "react";
-import { OfflineDb } from "@/lib/offline/db";
+import { offlineDb } from "@/lib/offline/db";
 import { SyncQueue, type SyncStatus } from "@/lib/offline/sync-queue";
 import { createClient } from "@/lib/supabase/client";
+import { afterSent } from "./local";
 import { isRejectedWrite, runOp, type SyncOp } from "./persist";
 
 let queue: SyncQueue<SyncOp> | null = null;
@@ -16,10 +17,13 @@ let queue: SyncQueue<SyncOp> | null = null;
 export function workoutQueue(): SyncQueue<SyncOp> {
   if (queue) return queue;
   const supabase = createClient();
-  const db = new OfflineDb();
+  const db = offlineDb();
   const created = new SyncQueue<SyncOp>(
     { outbox: db.outbox, rejected: db.rejected },
-    (op) => runOp(supabase, op),
+    async (op) => {
+      await runOp(supabase, op);
+      await afterSent(db.workouts, op);
+    },
     { isOnline: () => navigator.onLine, isRejected: isRejectedWrite },
   );
   window.addEventListener("online", () => void created.kick());
