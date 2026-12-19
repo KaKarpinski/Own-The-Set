@@ -235,6 +235,12 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Do decyzji:** z którego ćwiczenia brać sugerowany czas przerwy. W prototypie jest to ćwiczenie ostatnio zaliczonej serii; alternatywa to ćwiczenie z bieżącej serii („Teraz: …”).
 - **Kryterium:** po zablokowaniu telefonu na 60 s timer pokazuje poprawny pozostały czas, a po końcu przerwy nie startuje nowy timer bez kliknięcia.
 
+- **Podział na podkroki (2026-12-19, propozycja).** Gałąź `step-9-rest-timer`, jeden podkrok na raz, commit po akceptacji. Wygląd według prototypu (`docs/prototypes/ekran-treningu.dc.html`, trzy stany: „Dotknij, aby uruchomić przerwę”, odliczanie, „KONIEC PRZERWY”).
+  - **Propozycja decyzji (sugerowany czas):** jak w prototypie, `rest_s` ćwiczenia ostatnio zaliczonej serii; gdy to ćwiczenie jest w superserii, `rest_s` ostatniego ćwiczenia grupy (A1 → A2, przerwa po A2). Przed pierwszym zaliczeniem: ćwiczenie z „Teraz: …”. Gdy `rest_s` jest puste: 90 s.
+  - **9.1 Logika i panel timera.** Czysty moduł `src/lib/workout/rest-timer.ts`: stan `{ endsAt, totalS, exerciseId }`, start, ±15 s, zakończenie, pozostały czas i faza liczone z `endsAt` i bieżącego czasu, wybór sugerowanego czasu (zasada wyżej). Testy Vitest. Komponent `rest-timer.tsx` w przypiętym nagłówku ekranu treningu: trzy stany, pasek postępu, ±15 s, „Zakończ wcześniej”. Zapis serii nie uruchamia timera.
+  - **9.2 Koniec przerwy i ekran.** Wibracja i krótki dźwięk (Web Audio, bo iOS nie obsługuje wibracji) raz na koniec przerwy, także gdy koniec minął przy zablokowanym ekranie (sprawdzenie po `visibilitychange`). Wake Lock w trakcie treningu (ponowne założenie po powrocie do aplikacji, zdjęcie po zakończeniu). Stan timera zapisany na telefonie przy treningu, więc przeładowanie lub zamknięcie aplikacji go nie gubi.
+  - **9.3 E2E i dokumentacja.** Playwright z zegarem (`page.clock`): start przerwy, ±15 s, przesunięcie czasu o 60 s przy ukrytej stronie → poprawny pozostały czas, koniec przerwy → „KONIEC PRZERWY” i brak nowego odliczania bez kliknięcia, zaliczenie serii nie startuje timera. README, status kroku.
+
 ### Krok 9b: Widok trenera: treningi podopiecznego
 
 - **Cel:** trener widzi, jak podopieczny realizuje plan.

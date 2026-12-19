@@ -30,11 +30,19 @@ import {
   type ExerciseState,
   type SessionState,
 } from "@/lib/workout/session";
+import {
+  adjustRest,
+  restSource,
+  startRest,
+  suggestedRestS,
+  type RestTimer,
+} from "@/lib/workout/rest-timer";
 import { useSyncStatus, workoutQueue } from "@/lib/workout/sync";
 import type { ExerciseInfo, WorkoutData } from "@/lib/workout/types";
 import type { SyncStatus } from "@/lib/offline/sync-queue";
 import { cn } from "@/lib/utils";
 import { ExerciseCard, type CardActions } from "./exercise-card";
+import { RestTimerPanel } from "./rest-timer";
 import { FinishSheet, HistorySheet, NotesSheet, OptionsSheet, SubstituteSheet } from "./sheets";
 import { formatDuration } from "./time";
 
@@ -69,6 +77,9 @@ export function WorkoutScreen({
   const [finishError, setFinishError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const finishedAt = useRef<string | null>(null);
+  const [rest, setRest] = useState<RestTimer | null>(null);
+  // Exercise of the last logged set: its rest (or its superset's) is the one suggested next.
+  const [lastCompletedId, setLastCompletedId] = useState<string | null>(null);
 
   // Resume from the copy on the phone, if there is one, before showing anything.
   useEffect(() => {
@@ -165,6 +176,7 @@ export function WorkoutScreen({
         return;
       }
       clearRowError(row.id);
+      setLastCompletedId(exerciseId);
       apply(result);
     },
     type(exerciseId, rowId, field, value) {
@@ -196,6 +208,21 @@ export function WorkoutScreen({
   );
   const sheetExercise = state.exercises.find((e) => e.id === sheet?.exerciseId);
   const elapsed = now === null ? null : formatDuration((now - startedAt) / 1000);
+  const restFrom = restSource(state, lastCompletedId);
+  const restName = (id: string | undefined) =>
+    state.exercises.find((e) => e.id === id)?.exercise.name ?? null;
+
+  // The panel passes the clock at the tap, not the last tick, so the rest starts on time.
+  function startRestTimer(at: number) {
+    if (!restFrom) return;
+    setRest(startRest(restFrom, at));
+    setNow(at);
+  }
+
+  function adjustRestTimer(deltaS: number, at: number) {
+    setRest((timer) => (timer ? adjustRest(timer, deltaS, at) : timer));
+    setNow(at);
+  }
 
   async function finish() {
     setFinishing(true);
@@ -267,6 +294,18 @@ export function WorkoutScreen({
             onRetry={() => void workoutQueue().kick()}
           />
         </div>
+        {now !== null && (
+          <RestTimerPanel
+            timer={rest}
+            now={now}
+            timerName={restName(rest?.exerciseId)}
+            suggestedName={restFrom?.exercise.name ?? null}
+            suggestedS={suggestedRestS(restFrom)}
+            onStart={startRestTimer}
+            onAdjust={adjustRestTimer}
+            onStop={() => setRest(null)}
+          />
+        )}
         <p className="text-center text-[13px] leading-[18px] text-[#C9CBC0]" aria-live="polite">
           {nextUpText(state)}
         </p>
