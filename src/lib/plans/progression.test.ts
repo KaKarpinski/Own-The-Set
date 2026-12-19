@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   defaultProgression,
   defaultRuleOption,
+  describeOverrides,
+  formatAmount,
+  usageLabel,
   effectiveRule,
   isDefaultProgression,
   paramsOf,
@@ -206,5 +209,31 @@ describe("stored params", () => {
       ),
     ).toBeNull();
     expect(parseDayProgressions("{")).toBeNull();
+  });
+});
+
+describe("progression text", () => {
+  it("formats amounts in Polish", () => {
+    expect(formatAmount({ amount: 2.5, unit: "kg" })).toBe("2,5 kg");
+    expect(formatAmount({ amount: 5, unit: "percent" })).toBe("5%");
+    expect(formatAmount({ amount: 1, unit: "step" })).toBe("1 skok sprzętu");
+    expect(formatAmount({ amount: 3, unit: "step" })).toBe("3 skoki sprzętu");
+    expect(formatAmount({ amount: 5, unit: "step" })).toBe("5 skoków sprzętu");
+  });
+
+  it("describes the overrides, or nothing when the rule's amounts apply", () => {
+    expect(
+      describeOverrides({
+        ruleId: null,
+        increase: { amount: 2, unit: "step" },
+        decrease: { amount: 2.5, unit: "kg" },
+      }),
+    ).toBe("+2 skoki sprzętu / −2,5 kg");
+    expect(
+      describeOverrides({ ruleId: null, increase: null, decrease: { amount: 5, unit: "percent" } }),
+    ).toBe("−5%");
+    expect(describeOverrides(defaultProgression)).toBeNull();
+    expect(usageLabel(1)).toBe("przy 1 ćwiczeniu");
+    expect(usageLabel(4)).toBe("przy 4 ćwiczeniach");
   });
 });

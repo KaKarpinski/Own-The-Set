@@ -17,11 +17,14 @@ import {
   loadActiveAthletes,
   loadActivePlanNames,
   loadPlan,
+  loadPlanProgressionList,
   type PlanDay,
 } from "@/lib/plans/queries";
+import { loadRuleOptions } from "@/lib/rules/queries";
 import { createClient } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 import { DuplicateWeekButton } from "../duplicate-week-button";
+import { ExerciseProgressions } from "./exercise-progressions";
 import { PlanSettingsForm } from "../plan-settings-form";
 import { StatusBadge } from "../status-badge";
 
@@ -44,12 +47,20 @@ async function Plan({ params, searchParams }: Props) {
   const [{ planId }, { week }] = await Promise.all([params, searchParams]);
   const user = await requireRole("trainer", `/trainer/plans/${planId}`);
   const supabase = await createClient();
-  const [plan, athletes, activePlans] = await Promise.all([
+  const [plan, athletes, activePlans, rules] = await Promise.all([
     loadPlan(supabase, user.id, planId),
     loadActiveAthletes(supabase, user.id),
     loadActivePlanNames(supabase, user.id),
+    loadRuleOptions(supabase, user.id),
   ]);
   if (!plan) notFound();
+  // Settings of exercises no longer in any day stay stored but are not listed.
+  const inPlan = new Set(
+    plan.weeks.flatMap((w) => w.days.flatMap((d) => d.prescriptions.map((p) => p.exerciseId))),
+  );
+  const progressions = (await loadPlanProgressionList(supabase, plan.id)).filter((row) =>
+    inPlan.has(row.exerciseId),
+  );
 
   const weekNo = Number(typeof week === "string" ? week : 1);
   const current = plan.weeks.find((w) => w.weekNo === weekNo) ?? plan.weeks[0];
@@ -89,6 +100,8 @@ async function Plan({ params, searchParams }: Props) {
         athletes={athleteOptions}
         activePlans={activePlans.filter((p) => p.id !== plan.id)}
       />
+
+      <ExerciseProgressions rows={progressions} rules={rules} />
 
       {current ? (
         <>

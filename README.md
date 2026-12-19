@@ -132,6 +132,15 @@ The trainer reads, never edits, how athletes do their plans. A name in "Podopiec
 - **Code:** reads in `src/lib/workout/trainer-queries.ts`, formatting in the pure `src/lib/workout/review.ts` (Vitest). No migration: RLS from step 2 already lets a trainer read workouts of active athletes only (`private.can_read_athlete_data`, tested in `rls.test.sql`). Anyone else gets 404.
 - The trainer sees what the athlete's phone has sent; a workout done offline shows up after it syncs.
 
+## Progression rules
+
+A rule suggests the athlete's next weight. The system example rule is `e1rm-autoreg`; trainers build their own conditional rules in `/trainer/rules` ("if reps/RIR … then increase / decrease / keep", at most one increase and one decrease). Thresholds are relative to the prescription, so one rule fits a 6–8 and a 12–15 range.
+
+- **Default rule:** the trainer's default (or the system one) applies to every weighted exercise without its own setting.
+- **Per exercise in a plan:** the "Progresja" section of the prescription sheet picks a rule for the exercise and may override "Dokładaj o" / "Odejmuj o" (kg, % or equipment steps). It covers the exercise in every week and day of the plan and is saved with the day (`save_plan_day`, table `plan_exercise_progressions`). The plan view lists these settings in "Progresja ćwiczeń".
+- **In the workout:** each exercise carries its resolved rule (`ruleForExercise` in `src/lib/progression/index.ts`), also in the offline day pack; a substitute keeps the planned exercise's rule. `set_logs.rule_id` records which rule suggested a set, and the trainer's workout view shows it ("Reguła: …").
+- Deleting a rule sends its exercises back to the default rule; the delete confirmation says how many exercises use it. Bodyweight and timed exercises get no weight suggestions.
+
 ## Struktura
 
 ```

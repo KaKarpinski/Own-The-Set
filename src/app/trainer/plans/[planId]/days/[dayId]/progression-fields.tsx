@@ -5,19 +5,14 @@ import { unitLabels, units, type ConditionUnit } from "@/lib/progression/conditi
 import {
   defaultRuleOption,
   effectiveRule,
+  formatAmount,
   withRule,
-  type Amount,
   type ProgressionDraft,
   type ProgressionErrors,
   type RuleOption,
 } from "@/lib/plans/progression";
 
 const amountFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
-
-function describeAmount(value: Amount): string {
-  const unit = value.unit === "percent" ? "%" : ` ${unitLabels[value.unit]}`;
-  return `${amountFormat.format(value.amount)}${unit}`;
-}
 
 /** "Progresja" in the prescription sheet: the exercise's rule and its amounts in this plan. */
 export function ProgressionFields({
@@ -83,7 +78,7 @@ export function ProgressionFields({
           <FieldError id={fid(`error-${key}`)} message={error} />
         ) : (
           <p id={fid(`hint-${key}`)} className="text-sm text-muted-foreground">
-            Puste pole: z reguły ({describeAmount(base)}).
+            Puste pole: z reguły ({formatAmount(base)}).
           </p>
         )}
       </div>

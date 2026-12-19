@@ -12,6 +12,7 @@ import {
   units,
   type ConditionUnit,
 } from "@/lib/progression/conditions";
+import { plural } from "./format";
 
 export type Amount = { amount: number; unit: ConditionUnit };
 
@@ -228,4 +229,32 @@ export function parseDayProgressions(json: unknown): DayProgressionInput[] | nul
   } catch {
     return null;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Text for the plan overview and the sheet.
+// ---------------------------------------------------------------------------
+
+const amountFormat = new Intl.NumberFormat("pl-PL", { maximumFractionDigits: 2 });
+
+/** "2,5 kg", "5%", "1 skok sprzętu", "2 skoki sprzętu". */
+export function formatAmount(value: Amount): string {
+  const number = amountFormat.format(value.amount);
+  if (value.unit === "percent") return `${number}%`;
+  if (value.unit === "kg") return `${number} kg`;
+  return `${number} ${plural(value.amount, "skok", "skoki", "skoków")} sprzętu`;
+}
+
+/** "+2 skoki sprzętu / −2,5 kg"; null when the exercise uses the rule's own amounts. */
+export function describeOverrides(progression: ExerciseProgression): string | null {
+  const parts = [
+    progression.increase ? `+${formatAmount(progression.increase)}` : null,
+    progression.decrease ? `−${formatAmount(progression.decrease)}` : null,
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(" / ") : null;
+}
+
+/** "przy 1 ćwiczeniu", "przy 3 ćwiczeniach". */
+export function usageLabel(count: number): string {
+  return `przy ${count} ${count === 1 ? "ćwiczeniu" : "ćwiczeniach"}`;
 }

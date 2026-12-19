@@ -22,6 +22,7 @@ export type PlanPrescription = PrescriptionSummaryInput & {
   id: string;
   position: number;
   supersetGroup: string | null;
+  exerciseId: string | null;
   exerciseName: string;
 };
 
@@ -94,7 +95,7 @@ export async function loadPlan(
        athlete:profiles!plans_athlete_id_fkey(display_name),
        plan_weeks(id, week_no, plan_days(id, label, position, prescriptions(
          id, position, superset_group, sets, rep_min, rep_max, duration_s, rir_min, rir_max,
-         rest_s, tempo, target_weight_kg, exercise:exercises(name))))`,
+         rest_s, tempo, target_weight_kg, exercise:exercises(id, name))))`,
     )
     .eq("id", planId)
     .eq("trainer_id", trainerId)
@@ -123,6 +124,7 @@ export async function loadPlan(
                 id: p.id,
                 position: p.position,
                 supersetGroup: p.superset_group,
+                exerciseId: p.exercise?.id ?? null,
                 exerciseName: p.exercise?.name ?? "Ćwiczenie",
                 sets: p.sets,
                 rep_min: p.rep_min,
@@ -255,4 +257,25 @@ export async function loadPlanProgressions(
   return Object.fromEntries(
     data.map((row) => [row.exercise_id, progressionFromRow(row.rule_id, row.params)]),
   );
+}
+
+export type PlanProgressionRow = ExerciseProgression & { exerciseId: string; exerciseName: string };
+
+/** The plan's per-exercise progression settings with exercise names, by name. */
+export async function loadPlanProgressionList(
+  supabase: Supabase,
+  planId: string,
+): Promise<PlanProgressionRow[]> {
+  const { data, error } = await supabase
+    .from("plan_exercise_progressions")
+    .select("exercise_id, rule_id, params, exercise:exercises(name)")
+    .eq("plan_id", planId);
+  if (error) throw new Error(`Could not load the plan's progressions: ${error.message}`);
+  return data
+    .map((row) => ({
+      exerciseId: row.exercise_id,
+      exerciseName: row.exercise?.name ?? "Ćwiczenie",
+      ...progressionFromRow(row.rule_id, row.params),
+    }))
+    .sort((a, b) => a.exerciseName.localeCompare(b.exerciseName, "pl"));
 }

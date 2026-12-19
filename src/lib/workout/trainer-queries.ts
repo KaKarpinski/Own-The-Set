@@ -103,6 +103,8 @@ export type TrainerWorkoutExercise = {
   name: string;
   /** The planned exercise when the athlete did a substitute. */
   plannedName: string | null;
+  /** The rule that suggested this exercise's sets (from the logged sets); null without one. */
+  ruleName: string | null;
   loadType: LoadType;
   guideline: string;
   note: string | null;
@@ -135,7 +137,7 @@ export async function loadTrainerWorkout(
          prescription:prescriptions(exercise:exercises(name)),
          exercise:exercises(name, load_type, equipment(name)),
          set_logs(id, set_no, kind, weight_kg, reps, duration_s, rir_actual, suggested_weight,
-           suggested_reps, followed_suggestion, note))`,
+           suggested_reps, followed_suggestion, note, rule:progression_rules(name)))`,
     )
     .eq("id", workoutId)
     .eq("athlete_id", athleteId)
@@ -168,6 +170,7 @@ export async function loadTrainerWorkout(
             name: we.exercise.name,
             plannedName:
               we.status === "substituted" && plannedName !== we.exercise.name ? plannedName : null,
+            ruleName: we.set_logs.find((log) => log.rule)?.rule?.name ?? null,
             loadType,
             guideline: guidelineText({
               prescription: parseSnapshot(we.prescription_snapshot),

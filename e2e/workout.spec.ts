@@ -22,9 +22,9 @@ test("athlete goes through a whole day: suggestions, RIR, warm-up, note, substit
   const trapBar = page.getByRole("article", { name: "Martwy ciąg trap bar" });
   const where = (set: string) => `seria ${set}, Martwy ciąg trap bar`;
   await expect(trapBar).toContainText("Trap bar · 3 serie · 8–12 powt. · RIR 2 · przerwa 120 s");
-  await expect(trapBar.getByRole("textbox", { name: `Ciężar w kg, ${where("1")}` })).toHaveValue(
-    "70",
-  );
+  await expect(
+    trapBar.getByRole("textbox", { name: `Ciężar w kg, ${where("1")}` }),
+  ).toHaveAttribute("placeholder", "70");
 
   // Warm-up: typed values, does not count as a set.
   await trapBar.getByRole("button", { name: "Dodaj rozgrzewkę: Martwy ciąg trap bar" }).click();
@@ -43,7 +43,13 @@ test("athlete goes through a whole day: suggestions, RIR, warm-up, note, substit
     .click();
 
   // Set 2: fewer reps than suggested → the engine lowers the weight for set 3.
-  await trapBar.getByRole("textbox", { name: `Powtórzenia, ${where("2")}` }).fill("6");
+  // Typing replaces the suggested value instead of appending to it.
+  const reps2 = trapBar.getByRole("textbox", { name: `Powtórzenia, ${where("2")}` });
+  await reps2.pressSequentially("6");
+  await expect(reps2).toHaveValue("6");
+  await expect(trapBar.getByRole("textbox", { name: `Ciężar w kg, ${where("2")}` })).toHaveValue(
+    "70",
+  );
   await trapBar.getByRole("button", { name: `Zalicz: ${where("2")}` }).click();
   await trapBar
     .getByRole("group", { name: `Ile powtórzeń w zapasie (RIR), ${where("2")}` })
@@ -52,9 +58,9 @@ test("athlete goes through a whole day: suggestions, RIR, warm-up, note, substit
   await expect(trapBar).toContainText(
     "Podpowiedź: 6 powt. przy RIR 2, poniżej zakresu 8–12: zmniejsz do 65 kg",
   );
-  await expect(trapBar.getByRole("textbox", { name: `Ciężar w kg, ${where("3")}` })).toHaveValue(
-    "65",
-  );
+  await expect(
+    trapBar.getByRole("textbox", { name: `Ciężar w kg, ${where("3")}` }),
+  ).toHaveAttribute("placeholder", "65");
   await trapBar.getByRole("button", { name: `Zalicz: ${where("3")}` }).click();
   await expect(trapBar).toContainText("3/3");
 
@@ -92,7 +98,7 @@ test("athlete goes through a whole day: suggestions, RIR, warm-up, note, substit
   const plank = page.getByRole("article", { name: "Plank bokiem" });
   await expect(
     plank.getByRole("textbox", { name: "Czas w sekundach, seria 1, Plank bokiem" }),
-  ).toHaveValue("30");
+  ).toHaveAttribute("placeholder", "30");
   await plank.getByRole("button", { name: "Zalicz: seria 1, Plank bokiem" }).click();
 
   // After a reload everything comes back from the database.
