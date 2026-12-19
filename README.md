@@ -110,6 +110,19 @@ Things to know:
 - The sign-in page clears the kept pages. Unsent changes in the outbox stay.
 - In Chrome DevTools: Application → Service workers / Cache storage / IndexedDB; Network → Offline to cut the network.
 
+## Rest timer
+
+The rest timer sits at the top of the workout screen. The athlete starts every rest with a tap; logging a set never starts one.
+
+- **Logic** (`src/lib/workout/rest-timer.ts`): the time left comes from the stored end time (`endsAt`), not from a ticking counter, so it is right after a locked screen or a switch to another app. The suggested rest is `rest_s` of the exercise of the last logged set; in a superset, of the last exercise of the group. Before the first set it is the current exercise, and 90 s when the plan has no rest.
+- **Screen** (`src/app/app/workouts/[workoutId]/`): `rest-timer.tsx` is the panel (tap to start, countdown with ±15 s and "Zakończ wcześniej", "KONIEC PRZERWY"). `use-rest-timer.ts` keeps the timer with the workout copy on the phone, so a reload keeps it. At the end, `rest-alert.ts` vibrates and beeps once per rest. `use-wake-lock.ts` keeps the screen on.
+
+Limits of a web app:
+
+- Nothing sounds while the screen is locked. The signal comes when the athlete is back. A real background notification is planned after the MVP.
+- iOS has no vibration. Safari may also hold back the sound after the app was in the background until the next tap.
+- Wake Lock needs iOS 16.4 or newer.
+
 ## Struktura
 
 ```
