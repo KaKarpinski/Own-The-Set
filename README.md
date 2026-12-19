@@ -157,3 +157,18 @@ GitHub Actions (`.github/workflows/ci.yml`), trzy joby:
 - `Build + E2E (Playwright)`: Chromium against local Supabase (Auth + Mailpit), including the trainer invite flow
 
 Wszystkie trzy powinny być wymagane w rulesecie gałęzi `main`.
+
+## Deployment
+
+Production: https://own-the-set.vercel.app (Vercel, built from `main`).
+
+- **App:** Vercel project `own-the-set`. `vercel.json` runs functions in `fra1` (next to the database) and builds production only: branches get no preview deployments, so nothing but `main` talks to the production database. Node 24 (`engines` in `package.json`). Environment variables, Production only: `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. Both are public by design (they reach the browser; RLS protects the data). No secret or service-role key is used by the app.
+- **Database:** Supabase project `zwbrgxvyjvretxgxqnax`, region `eu-central-1` (Frankfurt). Migrations and `supabase/seed.sql` were applied with the CLI. New hosted projects do not grant table access to the API roles by default; `20261219031154_grant_api_privileges.sql` grants it explicitly, like the local database.
+- **New migration on production:** after it is merged to `main`, run `pnpm exec supabase db push --remote --dry-run` to see what goes out, then without `--dry-run`. The CLI needs `pnpm exec supabase login` once (in a normal terminal) and `pnpm exec supabase link --project-ref zwbrgxvyjvretxgxqnax`.
+- Branch aliases such as `own-the-set-git-main-….vercel.app` sit behind Vercel login. Share only the production URL.
+- **Sign-in (Supabase dashboard, Authentication):** the local `supabase/config.jsonc` does not carry over, so these are set by hand.
+  - URL Configuration: Site URL `https://own-the-set.vercel.app`, redirect URL `https://own-the-set.vercel.app/**`.
+  - Emails → SMTP Settings: custom SMTP through a Gmail account with an app password (host `smtp.gmail.com`, port 465, sender name "Own The Set"). The default Supabase mailer only sends to project members, and templates can't be edited without custom SMTP. Fine for a handful of users; move to a transactional provider with an own domain (e.g. Resend) if the app grows.
+  - Emails → Templates: "Magic Link" and "Confirm signup" both use the subject "Twój kod logowania do Own The Set" and the body of `supabase/templates/otp-code.html` (6-digit code instead of a link). Keep them in sync when that file changes.
+  - Sign In / Providers → Email: OTP length 6, expiry 3600 s, "Confirm email" on.
+  - Sign In / Providers → Google: a separate production OAuth client (web application) in the same Google Cloud project as the local one, redirect URI `https://zwbrgxvyjvretxgxqnax.supabase.co/auth/v1/callback`. The consent screen is in Testing, so only the listed test users can sign in with Google and they see an "unverified app" warning; everyone else signs in with an email code. Publishing needs a privacy policy page (plan sub-step 10.6).
