@@ -1,6 +1,6 @@
 # Own The Set: plan MVP
 
-> Status: MVP wdrożone na produkcję (https://own-the-set.vercel.app) · 2026-12-19. Plan zamknięty; otwarte punkty do powrotu w kroku 10 („Otwarte po wdrożeniu”) i w „Po MVP”.
+> Status: MVP wdrożone na produkcję (https://own-the-set.vercel.app) · 2026-12-19. Plan zamknięty; otwarte punkty do powrotu w kroku 10 („Otwarte po wdrożeniu”) i w „Po MVP”. Dalsze prace jako kolejne kroki (od 11).
 > Źródło: Excel trenera `Kamil_karp.xlsx` (6 tygodni × dni A–D)
 
 ## 1. Cel MVP
@@ -276,6 +276,23 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Do sprawdzenia ręcznie po całym MVP:**
   - **Paczka dnia na telefonie (7.4).** Podopieczny wchodzi na `/app` → w DevTools → Application → IndexedDB → `own-the-set` → `dayPacks` jest jeden wpis dla dnia oznaczonego jako następny: zgodne `dayLabel` i `weekNo`, ćwiczenia w kolejności z planu z receptą (serie, powtórzenia, ciężar startowy) i historią, niepusta `library`. Po zakończeniu treningu tego dnia i powrocie na `/app` wpis zmienia się na kolejny dzień, a stary znika. Na telefonie sprawdzić też, że trening tego dnia da się rozpocząć bez sieci.
   - **Start treningu offline (7.5).** Na fizycznym telefonie, po wydaniu: wejść na `/app` przy sieci, włączyć tryb samolotowy, „Rozpocznij” przy następnym dniu → ekran treningu się otwiera, w `outbox` jest `startWorkout`. Zaliczyć kilka serii (też rozgrzewkę, notatkę, pominięcie i zamiennik), zamknąć i otworzyć aplikację → wszystko jest. Wyłączyć tryb samolotowy → wskaźnik ✓; w Supabase trening z czasem startu z chwili kliknięcia (nie z chwili wysłania), ćwiczenia i serie bez duplikatów, notatka, pominięcie i zamiennik zapisane (nie odrzucone przez last-write-wins). Zakończyć → podsumowanie, dzień „Zrobiony”. Sprawdzić też: trener zmienia receptę dnia po pobraniu paczki, a podopieczny startuje offline (trening powstaje z receptami serwera, serie nie giną); zegar telefonu przestawiony do przodu (czas startu nie jest w przyszłości).
+
+### Krok 11: Reguły progresji per ćwiczenie (po MVP)
+
+- **Cel:** trener wybiera regułę dla każdego ćwiczenia w planie i ustawia przy nim, o ile dokładać i o ile odejmować (np. martwy ciąg +5 kg / −2,5 kg, wiosłowanie na maszynie +1 skok sprzętu).
+- **Ustalenia (2026-12-19):**
+  - Reguła w panelu reguł to wzór: logika („jeśli powtórzenia/RIR … → dokładaj / odejmuj / zostaw”), kiedy działa (między seriami albo między treningami) i wartości domyślne. Progi już dziś liczą się względem recepty, więc ta sama reguła pasuje do zakresu 6–8 i 12–15.
+  - Wzór ma najwyżej jeden warunek „dokładaj” i jeden „odejmuj” (warunków „zostaw” może być więcej). Później można przejść na mnożniki „1× / 2× podstawy” bez psucia ustawień.
+  - Reguła i wartości są ustawiane dla ćwiczenia w całym planie (wszystkie tygodnie i dni). Przy ćwiczeniu są dwie wartości: „dokładaj o” i „odejmuj o”, każda z jednostką kg, % albo skok sprzętu; puste pole oznacza wartość ze wzoru. Ćwiczenie bez reguły dostaje domyślną regułę trenera, czyli działa jak dziś.
+  - Zmiana wzoru albo wartości działa od najbliższego treningu (offline: od odświeżenia paczki dnia). Nadpisań w pojedynczym tygodniu na razie nie ma.
+  - Zamiennik bierze regułę i wartości ćwiczenia z planu. Ćwiczenia z masą ciała i na czas nadal bez podpowiedzi.
+- **Podkroki** (gałąź `step-11-exercise-rules`):
+  - **11.1 Wzór reguły: jeden warunek dokładania i odejmowania.** Walidacja w Zod (`src/lib/progression/conditions.ts`) i w kreatorze (`src/app/trainer/rules/rule-builder.tsx`) z czytelnym komunikatem. Sprawdzenie (tylko odczyt) reguł na produkcji, czy któraś łamie limit. Testy jednostkowe.
+  - **11.2 Reguła przy ćwiczeniu w planie (trener).** Migracja: tabela `plan_exercise_progressions` (plan, ćwiczenie, `rule_id` z `on delete set null`, `params` jsonb z wartościami i jednostkami, klucz unikalny plan + ćwiczenie), RLS (trener planu, reguła własna albo systemowa), testy pgTAP. Zapis przez akcję serwera i walidacja nadpisań w Zod. W arkuszu recepty (`prescription-sheet.tsx`) sekcja „Progresja” z dopiskiem „dotyczy tego ćwiczenia we wszystkich dniach planu”; dla reguły e1RM i ćwiczeń bez ciężaru pola wartości ukryte.
+  - **11.3 Podpowiedzi z reguły ćwiczenia (podopieczny).** Czysta funkcja: reguła ćwiczenia, potem domyślna trenera, potem systemowa, z nadpisanymi kwotami (testy jednostkowe). Zapytania treningu (`src/lib/workout/queries.ts`), paczka dnia (`day-pack.ts`) i ekran treningu biorą regułę per ćwiczenie, także dla zamiennika. `set_logs.rule_id` jak dotąd.
+  - **11.4 Przegląd i domknięcie.** W widoku planu lista ćwiczeń z ich regułami i wartościami; przy usuwaniu reguły ostrzeżenie „używana w N ćwiczeniach”; nazwa reguły przy ćwiczeniu w widoku treningu u trenera. Spec e2e (trener ustawia regułę, podopieczny dostaje podpowiedź z kwotą ćwiczenia), README, status kroku.
+
+  **Stan (2026-12-19):** zrobione 11.1–11.4 na gałęzi `step-11-exercise-rules`. Reguła ma najwyżej jeden warunek „zwiększ” i jeden „zmniejsz” (na produkcji żadna reguła nie łamała limitu). Ustawienie ćwiczenia w planie: tabela `plan_exercise_progressions` i trzeci argument `save_plan_day` (migracja `20261219103552_plan_exercise_progressions.sql`, 12 testów pgTAP), zapis razem z dniem w edytorze. Logika w `src/lib/plans/progression.ts` i `ruleForExercise` w `src/lib/progression/index.ts` (testy Vitest). Każde ćwiczenie treningu i paczki dnia ma swoją regułę; zamiennik bierze regułę ćwiczenia z planu. Widok planu ma kartę „Progresja ćwiczeń”, widok treningu u trenera linię „Reguła: …”, a usuwanie reguły podaje, przy ilu ćwiczeniach jest ustawiona. E2E `e2e/exercise-rules.spec.ts` i test w `e2e/day-editor.spec.ts`. Opis w README („Progression rules”). Przy okazji: kreator reguł nie resetuje już pól po odrzuconym zapisie (reset formularza w React 19), a test pgTAP `last_write_wins` nie zależy od dzisiejszej daty. Otwarte: ustawienie ćwiczenia usuniętego ze wszystkich dni zostaje w bazie (nie jest pokazywane); dwa testy `e2e/workout-offline.spec.ts` na profilu „mobile” nadal przekraczają czas (jak w kroku 9).
 
 ### Po MVP
 

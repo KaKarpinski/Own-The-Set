@@ -106,6 +106,9 @@ function ExerciseReview({ exercise }: { exercise: TrainerWorkoutExercise }) {
             <p className="text-sm text-primary">Zamiennik, zamiast: {exercise.plannedName}</p>
           ) : null}
           <p className="text-sm text-muted-foreground">{exercise.guideline}</p>
+          {exercise.ruleName ? (
+            <p className="text-sm text-muted-foreground">Reguła: {exercise.ruleName}</p>
+          ) : null}
         </div>
         {skipped ? <StatusPill tone="outline">Pominięte</StatusPill> : null}
       </header>

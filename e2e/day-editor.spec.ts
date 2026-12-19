@@ -124,3 +124,86 @@ test("trainer builds a day: exercises, prescriptions, superset, order, save", as
   await expect(days.getByText("A2", { exact: true })).toBeVisible();
   await expect(days.getByText("4 × 8–12 · RIR 2 · 120 s · tempo 3121 · 70 kg")).toBeVisible();
 });
+
+test("trainer sets an exercise's progression rule for the whole plan", async ({ browser }) => {
+  const { trainer: page } = await trainerWithAthlete(browser, "day-progression");
+
+  // An own rule: reps below the range → −5 kg, at the top → +1 step.
+  await page.goto("/trainer/rules/new");
+  await page.getByRole("textbox", { name: "Nazwa reguły" }).fill("Siłowa");
+  await page.getByRole("button", { name: "Dodaj warunek" }).click();
+  await page.getByRole("button", { name: "Zapisz regułę" }).click();
+  await expect(page).toHaveURL(/\/trainer\/rules$/);
+
+  // A plan with one week and two days.
+  await page.goto("/trainer/plans/new");
+  await page.getByRole("textbox", { name: "Nazwa planu" }).fill("Blok progresji");
+  for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Tygodnie: mniej" }).click();
+  for (let i = 0; i < 2; i++) {
+    await page.getByRole("button", { name: "Dni w tygodniu: mniej" }).click();
+  }
+  await page.getByRole("button", { name: "Utwórz plan" }).click();
+  await expect(page.getByRole("heading", { name: "Blok progresji" })).toBeVisible();
+
+  const addExercises = async (pairs: [string, string][]) => {
+    await page.getByRole("button", { name: "Dodaj ćwiczenia" }).click();
+    const picker = page.getByRole("dialog", { name: "Dodaj ćwiczenia" });
+    for (const [query, name] of pairs) {
+      await picker.getByRole("searchbox", { name: "Szukaj ćwiczenia" }).fill(query);
+      await picker.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    }
+    await picker.getByRole("button", { name: `Dodaj (${pairs.length})` }).click();
+  };
+
+  await page.getByRole("link", { name: "Edytuj dzień A" }).click();
+  await addExercises([
+    ["trap bar", "Martwy ciąg trap bar"],
+    ["plank bokiem", "Plank bokiem"],
+  ]);
+
+  // An exercise without a weight has no progression.
+  await page.getByRole("button", { name: "Edytuj receptę: Plank bokiem" }).click();
+  const plank = page.getByRole("dialog", { name: "Recepta: Plank bokiem" });
+  await expect(plank.getByRole("group", { name: "Progresja" })).toHaveCount(0);
+  await plank.getByRole("button", { name: "Zamknij" }).click();
+
+  await page.getByRole("button", { name: "Edytuj receptę: Martwy ciąg trap bar" }).click();
+  const sheet = page.getByRole("dialog", { name: "Recepta: Martwy ciąg trap bar" });
+  const progression = sheet.getByRole("group", { name: "Progresja" });
+  await expect(progression).toContainText("Dotyczy tego ćwiczenia we wszystkich dniach planu.");
+  const rule = progression.getByRole("combobox", { name: "Reguła" });
+  await expect(rule.locator("option:checked")).toHaveText("Domyślna (e1RM-autoreg)");
+  await expect(progression.getByRole("textbox", { name: "Dokładaj o" })).toHaveCount(0);
+
+  await rule.selectOption({ label: "Siłowa" });
+  const increase = progression.getByRole("textbox", { name: "Dokładaj o" });
+  const decrease = progression.getByRole("textbox", { name: "Odejmuj o" });
+  await expect(increase).toHaveAttribute("placeholder", "1");
+  await expect(progression.getByRole("combobox", { name: "Dokładaj o: jednostka" })).toHaveValue(
+    "step",
+  );
+  await expect(progression).toContainText("Puste pole: z reguły (5 kg).");
+  await increase.fill("1,5");
+  await decrease.fill("2,5");
+  await sheet.getByRole("button", { name: "Gotowe" }).click();
+  await expect(progression).toContainText("Liczba skoków musi być całkowita.");
+  await increase.fill("2");
+  await sheet.getByRole("button", { name: "Gotowe" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole("button", { name: "Zapisz dzień" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Zapisano zmiany." })).toBeVisible();
+
+  // Day B: the same exercise already has the plan's setting.
+  await page.getByRole("link", { name: "Blok progresji" }).click();
+  await page.getByRole("link", { name: "Edytuj dzień B" }).click();
+  await addExercises([["trap bar", "Martwy ciąg trap bar"]]);
+  await page.getByRole("button", { name: "Edytuj receptę: Martwy ciąg trap bar" }).click();
+  const other = page
+    .getByRole("dialog", { name: "Recepta: Martwy ciąg trap bar" })
+    .getByRole("group", { name: "Progresja" });
+  await expect(
+    other.getByRole("combobox", { name: "Reguła" }).locator("option:checked"),
+  ).toHaveText("Siłowa");
+  await expect(other.getByRole("textbox", { name: "Dokładaj o" })).toHaveValue("2");
+  await expect(other.getByRole("textbox", { name: "Odejmuj o" })).toHaveValue("2,5");
+});

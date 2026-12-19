@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
+import { usageLabel } from "@/lib/plans/progression";
 import { deleteRule } from "./actions";
 
-/** Two-step delete: the first click asks for confirmation. */
-export function DeleteRuleButton({ ruleId }: { ruleId: string }) {
+/**
+ * Two-step delete: the first click asks for confirmation. `usage` = exercises in plans that use
+ * the rule; they go back to the default rule.
+ */
+export function DeleteRuleButton({ ruleId, usage }: { ruleId: string; usage: number }) {
   const [confirming, setConfirming] = useState(false);
 
   if (!confirming) {
@@ -30,6 +34,12 @@ export function DeleteRuleButton({ ruleId }: { ruleId: string }) {
         Reguła zniknie. Zapisane serie zostaną, bez powiązania z regułą. Jeśli była domyślna, wróci
         reguła przykładowa.
       </p>
+      {usage > 0 ? (
+        <p className="text-sm font-medium">
+          Reguła jest ustawiona {usageLabel(usage)} w planach. Te ćwiczenia przejdą na regułę
+          domyślną.
+        </p>
+      ) : null}
       <div className="flex gap-2">
         <button
           type="button"

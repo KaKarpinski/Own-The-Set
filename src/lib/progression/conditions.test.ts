@@ -77,11 +77,11 @@ describe("conditions rule: next set", () => {
       applies: "next_set",
       conditions: [
         { rir: "below_target", action: "decrease", amount: 10, unit: "percent" },
-        { reps: "below_range", action: "decrease", amount: 5, unit: "kg" },
+        { reps: "below_range", action: "keep", amount: 0, unit: "kg" },
       ],
     };
     expect(next([set(70, 6, 0)], p)?.weightKg).toBe(62.5);
-    expect(next([set(70, 6, 2)], p)?.weightKg).toBe(65);
+    expect(next([set(70, 6, 2)], p)?.weightKg).toBe(70);
   });
 
   it("a set without RIR counts as on target", () => {
@@ -187,6 +187,27 @@ describe("conditions params", () => {
     expect(
       bad({ ...params, conditions: [{ reps: "in_range", action: "keep", amount: 0, unit: "kg" }] }),
     ).toBe(true);
+  });
+
+  it("allows one increase and one decrease, any number of keeps", () => {
+    const keep = { reps: "in_range", action: "keep", amount: 0, unit: "kg" } as const;
+    const result = (conditions: unknown[]) =>
+      conditionsParamsSchema.safeParse({ ...params, conditions });
+    expect(result([...params.conditions, keep, keep]).success).toBe(true);
+
+    const twoIncreases = result([params.conditions[1], keep, params.conditions[1]]);
+    expect(twoIncreases.success).toBe(false);
+    expect(twoIncreases.error?.issues).toEqual([
+      expect.objectContaining({
+        path: ["conditions", 2, "action"],
+        message: "Reguła może mieć tylko jeden warunek „zwiększ”.",
+      }),
+    ]);
+
+    const twoDecreases = result([params.conditions[0], params.conditions[0]]);
+    expect(twoDecreases.error?.issues[0].message).toBe(
+      "Reguła może mieć tylko jeden warunek „zmniejsz”.",
+    );
   });
 
   it("invalid params give no suggestion", () => {

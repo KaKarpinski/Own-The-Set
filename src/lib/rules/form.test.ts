@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { draftFromParams, emptyRule, newCondition, paramsFromDraft, parseRuleForm } from "./form";
+import {
+  draftFromParams,
+  emptyRule,
+  newCondition,
+  nextCondition,
+  paramsFromDraft,
+  parseRuleForm,
+} from "./form";
 
 function form(name: string, params: unknown) {
   const data = new FormData();
@@ -73,6 +80,27 @@ describe("rule form", () => {
     expect(result).toMatchObject({
       ok: false,
       errors: { conditions: "Reguła może mieć najwyżej 4 warunki." },
+    });
+  });
+
+  it("shows a second increase or decrease on its condition", () => {
+    const draft = {
+      applies: "next_set" as const,
+      conditions: [newCondition(), nextCondition([]), newCondition({ reps: "in_range" })],
+    };
+    const result = parseRuleForm(form("R", paramsFromDraft(draft)));
+    expect(result).toEqual({
+      ok: false,
+      errors: { condition: { 2: "Reguła może mieć tylko jeden warunek „zmniejsz”." } },
+    });
+  });
+
+  it("adds an increase, then a decrease, then a keep", () => {
+    expect(nextCondition([])).toMatchObject({ action: "increase", unit: "step", amount: "1" });
+    expect(nextCondition([{ action: "increase" }])).toMatchObject({ action: "decrease" });
+    expect(nextCondition([{ action: "increase" }, { action: "decrease" }])).toMatchObject({
+      action: "keep",
+      reps: "in_range",
     });
   });
 

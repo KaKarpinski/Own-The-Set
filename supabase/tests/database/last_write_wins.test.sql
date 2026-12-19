@@ -1,4 +1,5 @@
 -- Last-write-wins on workout writes (pgTAP): private.skip_stale_client_write. Run: pnpm db:test.
+-- Client timestamps are in 2099: rows made by the RPCs get now(), which must stay older.
 begin;
 
 create extension if not exists pgtap with schema extensions;
@@ -55,11 +56,11 @@ grant select on we to authenticated;
 -- set_logs: the first write of a set, then an upsert newer and one older than it.
 insert into public.set_logs (id, workout_exercise_id, set_no, kind, weight_kg, reps, client_updated_at)
 values ('bbbbbbbb-0000-4000-8000-000000000001', (select id from we), 1, 'working', 70, 8,
-  '2026-12-19 10:00:00+00');
+  '2099-12-19 10:00:00+00');
 
 insert into public.set_logs (id, workout_exercise_id, set_no, kind, weight_kg, reps, client_updated_at)
 values ('bbbbbbbb-0000-4000-8000-000000000001', (select id from we), 1, 'working', 72.5, 8,
-  '2026-12-19 10:05:00+00')
+  '2099-12-19 10:05:00+00')
 on conflict (id) do update set weight_kg = excluded.weight_kg,
   client_updated_at = excluded.client_updated_at;
 select is(
@@ -71,7 +72,7 @@ select is(
 select lives_ok(
   $$ insert into public.set_logs (id, workout_exercise_id, set_no, kind, weight_kg, reps, client_updated_at)
      values ('bbbbbbbb-0000-4000-8000-000000000001', (select id from we), 1, 'working', 60, 8,
-       '2026-12-19 10:01:00+00')
+       '2099-12-19 10:01:00+00')
      on conflict (id) do update set weight_kg = excluded.weight_kg,
        client_updated_at = excluded.client_updated_at $$,
   'an older upsert of a set does not fail'
@@ -82,7 +83,7 @@ select is(
   'an older upsert of a set is skipped'
 );
 
-update public.set_logs set reps = 9, client_updated_at = '2026-12-19 10:05:00+00'
+update public.set_logs set reps = 9, client_updated_at = '2099-12-19 10:05:00+00'
   where id = 'bbbbbbbb-0000-4000-8000-000000000001';
 select is(
   (select reps::int from public.set_logs where id = 'bbbbbbbb-0000-4000-8000-000000000001'),
@@ -91,9 +92,9 @@ select is(
 );
 
 -- workout_exercises
-update public.workout_exercises set note = 'Nowa', client_updated_at = '2026-12-19 10:10:00+00'
+update public.workout_exercises set note = 'Nowa', client_updated_at = '2099-12-19 10:10:00+00'
   where id = (select id from we);
-update public.workout_exercises set note = 'Stara', client_updated_at = '2026-12-19 10:02:00+00'
+update public.workout_exercises set note = 'Stara', client_updated_at = '2099-12-19 10:02:00+00'
   where id = (select id from we);
 select is(
   (select note from public.workout_exercises where id = (select id from we)),
@@ -103,10 +104,10 @@ select is(
 
 -- workouts
 update public.workouts
-  set status = 'finished', finished_at = '2026-12-19 11:00:00+00',
-    client_updated_at = '2026-12-19 11:00:00+00'
+  set status = 'finished', finished_at = '2099-12-19 11:00:00+00',
+    client_updated_at = '2099-12-19 11:00:00+00'
   where id = 'aaaaaaaa-0000-4000-8000-000000000001';
-update public.workouts set status = 'in_progress', client_updated_at = '2026-12-19 10:30:00+00'
+update public.workouts set status = 'in_progress', client_updated_at = '2099-12-19 10:30:00+00'
   where id = 'aaaaaaaa-0000-4000-8000-000000000001';
 select is(
   (select status::text from public.workouts where id = 'aaaaaaaa-0000-4000-8000-000000000001'),
@@ -114,12 +115,12 @@ select is(
   'an older update of a workout is skipped'
 );
 
-update public.workouts set finished_at = '2026-12-19 11:30:00+00',
-    client_updated_at = '2026-12-19 11:30:00+00'
+update public.workouts set finished_at = '2099-12-19 11:30:00+00',
+    client_updated_at = '2099-12-19 11:30:00+00'
   where id = 'aaaaaaaa-0000-4000-8000-000000000001';
 select is(
   (select finished_at from public.workouts where id = 'aaaaaaaa-0000-4000-8000-000000000001'),
-  '2026-12-19 11:30:00+00'::timestamptz,
+  '2099-12-19 11:30:00+00'::timestamptz,
   'a newer update of a workout is applied'
 );
 

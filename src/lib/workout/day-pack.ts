@@ -42,6 +42,7 @@ export function workoutFromPack(
         prescription: item.prescription,
         exercise: item.exercise,
         plannedName: null,
+        rule: item.rule,
         logs: [],
         history: item.history,
       };

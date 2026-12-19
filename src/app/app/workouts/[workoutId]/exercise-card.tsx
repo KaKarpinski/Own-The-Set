@@ -181,8 +181,11 @@ export function ExerciseCard({
           const inputClass = cn(
             "h-11 w-full rounded-field border text-center font-numeric text-[17px] font-semibold outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
             row.done ? "border-transparent bg-transparent" : "border-input bg-field",
-            shown.suggested ? "text-suggested" : "text-foreground",
+            "text-foreground placeholder:text-suggested",
           );
+          // A suggestion is a placeholder, so the first key press replaces it instead of appending.
+          const field = (value: string) =>
+            shown.suggested ? { value: "", placeholder: value } : { value };
           return (
             <div key={row.id} className="flex flex-col gap-1">
               <div
@@ -220,7 +223,7 @@ export function ExerciseCard({
                 </span>
                 <span role="cell">
                   <input
-                    value={columns.reps === "duration" ? shown.duration : shown.reps}
+                    {...field(columns.reps === "duration" ? shown.duration : shown.reps)}
                     onChange={(event) =>
                       actions.type(exercise.id, row.id, columns.reps, event.target.value)
                     }
@@ -238,7 +241,7 @@ export function ExerciseCard({
                 {columns.weight ? (
                   <span role="cell">
                     <input
-                      value={shown.weight}
+                      {...field(shown.weight)}
                       onChange={(event) =>
                         actions.type(exercise.id, row.id, "weight", event.target.value)
                       }

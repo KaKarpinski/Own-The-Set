@@ -6,6 +6,7 @@
  * - `applies`: `next_set` (between sets of a session) or `next_session` (first set of the next
  *   session, judged by the last working set of the previous one);
  * - `conditions`: 1–4 conditions checked in order; the first match wins, none → keep the weight.
+ *   At most one `increase` and one `decrease` (the plan sets one amount for each per exercise).
  *
  * A condition: "if" `reps` (`below_range` | `in_range` | `at_top`) and/or `rir`
  * (`below_target` | `at_target` | `above_target`), joined by "and"; "then" `action`
@@ -94,6 +95,15 @@ function amountLimitMessage(unit: ConditionUnit): string {
   return `Najwyżej ${maxAmount.kg} kg.`;
 }
 
+/** Why an increase or decrease amount is not allowed, or null when it is. */
+export function amountIssue(amount: number, unit: ConditionUnit): string | null {
+  if (!Number.isFinite(amount)) return "Podaj liczbę.";
+  if (amount <= 0) return "Podaj liczbę większą od zera.";
+  if (amount > maxAmount[unit]) return amountLimitMessage(unit);
+  if (unit === "step" && !Number.isInteger(amount)) return "Liczba skoków musi być całkowita.";
+  return null;
+}
+
 export const conditionSchema = z
   .object({
     reps: z.enum(repStates).optional(),
@@ -111,31 +121,42 @@ export const conditionSchema = z
       });
     }
     if (condition.action === "keep") return;
-    if (condition.amount <= 0) {
-      ctx.addIssue({ code: "custom", path: ["amount"], message: "Podaj liczbę większą od zera." });
-    } else if (condition.amount > maxAmount[condition.unit]) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["amount"],
-        message: amountLimitMessage(condition.unit),
-      });
-    } else if (condition.unit === "step" && !Number.isInteger(condition.amount)) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["amount"],
-        message: "Liczba skoków musi być całkowita.",
+    const issue = amountIssue(condition.amount, condition.unit);
+    if (issue) ctx.addIssue({ code: "custom", path: ["amount"], message: issue });
+  });
+
+/** Actions a rule may use at most once: the exercise in a plan sets one amount for each. */
+export const singleActions = ["increase", "decrease"] as const satisfies readonly ConditionAction[];
+
+export function singleActionMessage(action: (typeof singleActions)[number]): string {
+  return `Reguła może mieć tylko jeden warunek „${actionLabels[action]}”.`;
+}
+
+export const conditionsParamsSchema = z
+  .object({
+    version: z.literal(1),
+    applies: z.enum(appliesValues, "Wybierz, kiedy działa reguła."),
+    conditions: z
+      .array(conditionSchema)
+      .min(1, "Dodaj co najmniej jeden warunek.")
+      .max(MAX_CONDITIONS, `Reguła może mieć najwyżej ${MAX_CONDITIONS} warunki.`),
+  })
+  .superRefine((params, ctx) => {
+    for (const action of singleActions) {
+      let seen = false;
+      params.conditions.forEach((condition, index) => {
+        if (condition.action !== action) return;
+        if (seen) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["conditions", index, "action"],
+            message: singleActionMessage(action),
+          });
+        }
+        seen = true;
       });
     }
   });
-
-export const conditionsParamsSchema = z.object({
-  version: z.literal(1),
-  applies: z.enum(appliesValues, "Wybierz, kiedy działa reguła."),
-  conditions: z
-    .array(conditionSchema)
-    .min(1, "Dodaj co najmniej jeden warunek.")
-    .max(MAX_CONDITIONS, `Reguła może mieć najwyżej ${MAX_CONDITIONS} warunki.`),
-});
 
 export type Condition = z.infer<typeof conditionSchema>;
 export type ConditionsParams = z.infer<typeof conditionsParamsSchema>;
@@ -323,4 +344,29 @@ export function conditionsSuggestFirstSet(
     };
   }
   return firstSetFromPrescription(prescription, ruleId);
+}
+
+/** The amounts an exercise in a plan sets for the rule's increase and decrease. */
+export type AmountOverrides = {
+  increase: { amount: number; unit: ConditionUnit } | null;
+  decrease: { amount: number; unit: ConditionUnit } | null;
+};
+
+/**
+ * The rule's params with the exercise's amounts in its increase and decrease conditions.
+ * Invalid params or overrides are returned / ignored as they are: the engine then gives no
+ * suggestion or uses the rule's own amounts.
+ */
+export function withAmounts(params: unknown, overrides: AmountOverrides): unknown {
+  const parsed = parseConditionsParams(params);
+  if (!parsed) return params;
+  return {
+    ...parsed,
+    conditions: parsed.conditions.map((condition) => {
+      if (condition.action === "keep") return condition;
+      const override = overrides[condition.action];
+      if (!override || amountIssue(override.amount, override.unit)) return condition;
+      return { ...condition, amount: override.amount, unit: override.unit };
+    }),
+  };
 }

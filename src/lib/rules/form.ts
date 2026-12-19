@@ -50,6 +50,19 @@ export function newCondition(over: Partial<ConditionDraft> = {}): ConditionDraft
   };
 }
 
+/**
+ * The condition "Dodaj warunek" appends: an increase if the rule has none, else a decrease,
+ * else a keep (a rule has at most one increase and one decrease).
+ */
+export function nextCondition(conditions: Pick<ConditionDraft, "action">[]): ConditionDraft {
+  const used = new Set(conditions.map((condition) => condition.action));
+  if (!used.has("increase")) {
+    return newCondition({ reps: "at_top", action: "increase", amount: "1", unit: "step" });
+  }
+  if (!used.has("decrease")) return newCondition();
+  return newCondition({ reps: "in_range", action: "keep", amount: "" });
+}
+
 /** A new rule starts from the example in the plan: reps below the range → −5 kg. */
 export function emptyRule(): RuleDraft {
   return { name: "", applies: "next_set", conditions: [newCondition()] };

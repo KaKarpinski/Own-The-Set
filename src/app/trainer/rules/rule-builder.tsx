@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  startTransition,
   useActionState,
   useId,
   useLayoutEffect,
@@ -27,11 +28,13 @@ import {
   repStates,
   rirStateLabels,
   rirStates,
+  singleActions,
   unitLabels,
   units,
+  type ConditionAction,
 } from "@/lib/progression/conditions";
 import {
-  newCondition,
+  nextCondition,
   paramsFromDraft,
   type ConditionDraft,
   type RuleDraft,
@@ -51,7 +54,7 @@ const iconButtonClass =
 
 /**
  * Builder of a conditional rule as sentences: "Jeżeli [powtórzenia ▾] [poniżej zakresu ▾]
- * [i RIR ▾ …] to [zmniejsz ▾] ciężar o [5] [kg ▾]". Up to 4 conditions, checked in order.
+ * [i RIR ▾ …] to [zmniejsz ▾] ciężar o [5] [kg ▾]". Up to 4 conditions, checked in order; at most one increase and one decrease.
  */
 export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: RuleDraft }) {
   const [state, formAction, pending] = useActionState(saveRule, initialState);
@@ -85,6 +88,13 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
     setConditions(conditions.map((c) => (c.key === key ? { ...c, ...patch } : c)));
   }
 
+  // Increase and decrease may each appear once: other conditions block them in the select.
+  function takenBy(key: string): ConditionAction[] {
+    return singleActions.filter((action) =>
+      conditions.some((c) => c.key !== key && c.action === action),
+    );
+  }
+
   function move(index: number, by: -1 | 1) {
     const next = [...conditions];
     const [item] = next.splice(index, 1);
@@ -93,7 +103,17 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-5" noValidate>
+    <form
+      // Not `action`: React resets the form after an action, which shows the selects of conditions
+      // added later with their first option while the draft (and the saved rule) keep their values.
+      onSubmit={(event) => {
+        event.preventDefault();
+        const formData = new FormData(event.currentTarget);
+        startTransition(() => formAction(formData));
+      }}
+      className="flex flex-col gap-5"
+      noValidate
+    >
       {ruleId ? <input type="hidden" name="id" value={ruleId} /> : null}
       <input type="hidden" name="params" value={JSON.stringify(paramsFromDraft(draft))} />
       <FormMessage message={visible.message} />
@@ -146,7 +166,7 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
 
       <Section
         title="Warunki"
-        hint="Sprawdzane po kolei, działa pierwszy pasujący. Gdy żaden nie pasuje, ciężar zostaje."
+        hint="Sprawdzane po kolei, działa pierwszy pasujący. Gdy żaden nie pasuje, ciężar zostaje. Najwyżej jeden warunek „zwiększ” i jeden „zmniejsz”."
       >
         <ol className="flex flex-col gap-3">
           {conditions.map((condition, index) => (
@@ -154,6 +174,7 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
               key={condition.key}
               index={index}
               condition={condition}
+              taken={takenBy(condition.key)}
               error={errors.condition?.[index]}
               errorId={fid(`error-condition-${index}`)}
               onChange={(patch) => updateCondition(condition.key, patch)}
@@ -171,12 +192,7 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
         {conditions.length < MAX_CONDITIONS ? (
           <button
             type="button"
-            onClick={() =>
-              setConditions([
-                ...conditions,
-                newCondition({ reps: "at_top", action: "increase", amount: "1", unit: "step" }),
-              ])
-            }
+            onClick={() => setConditions([...conditions, nextCondition(conditions)])}
             className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-dashed border-input text-sm font-medium transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <Plus aria-hidden className="size-4" />
@@ -203,6 +219,7 @@ export function RuleBuilder({ ruleId, initial }: { ruleId?: string; initial: Rul
 function ConditionCard({
   index,
   condition,
+  taken,
   error,
   errorId,
   onChange,
@@ -212,6 +229,8 @@ function ConditionCard({
 }: {
   index: number;
   condition: ConditionDraft;
+  /** Actions another condition already uses. */
+  taken: ConditionAction[];
   error?: string;
   errorId: string;
   onChange: (patch: Partial<ConditionDraft>) => void;
@@ -327,7 +346,7 @@ function ConditionCard({
           aria-label={label("akcja")}
         >
           {actions.map((value) => (
-            <option key={value} value={value}>
+            <option key={value} value={value} disabled={taken.includes(value)}>
               {actionLabels[value]}
             </option>
           ))}

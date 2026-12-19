@@ -66,6 +66,11 @@ export type WorkoutExerciseData = {
   exercise: ExerciseInfo;
   /** The planned exercise's name when it was substituted. */
   plannedName: string | null;
+  /**
+   * The progression rule of this exercise in the plan (the planned exercise's, also for a
+   * substitute). Missing in workouts and packs stored before step 11.3: the workout's rule.
+   */
+  rule?: RuleInput | null;
   logs: LoggedSet[];
   /** Latest first, at most two. */
   history: HistorySession[];
@@ -81,6 +86,7 @@ export type WorkoutData = {
   finishedAt: string | null;
   weekNo: number | null;
   dayLabel: string | null;
+  /** The trainer's default rule; each exercise may have its own (WorkoutExerciseData.rule). */
   rule: RuleInput | null;
   exercises: WorkoutExerciseData[];
 };
@@ -101,6 +107,8 @@ export type DayPack = {
     position: number;
     prescription: PrescriptionSnapshot;
     exercise: ExerciseInfo;
+    /** See WorkoutExerciseData.rule. */
+    rule?: RuleInput | null;
     /** Latest first, at most two. */
     history: HistorySession[];
   }[];

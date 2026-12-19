@@ -172,15 +172,19 @@ function rowToSetLog(row: SetRow): SetLog {
   };
 }
 
-/** The suggestion for the next working set of the exercise (null without data or rule). */
+/**
+ * The suggestion for the next working set of the exercise (null without data or rule). The
+ * exercise's own rule wins; `rule` (the workout's default) covers data stored before step 11.3.
+ */
 export function suggestionFor(exercise: ExerciseState, rule: RuleInput | null): Suggestion | null {
+  const applied = exercise.rule ?? rule;
   const input = {
     prescription: prescriptionInput(exercise),
     equipment: exercise.exercise.equipment,
   };
   const done = exercise.rows.filter((row) => row.done && row.kind === "working").map(rowToSetLog);
-  if (done.length > 0) return suggestNextSet(rule, { ...input, doneThisSession: done });
-  return suggestFirstSet(rule, { ...input, previousSession: exercise.history[0]?.sets ?? [] });
+  if (done.length > 0) return suggestNextSet(applied, { ...input, doneThisSession: done });
+  return suggestFirstSet(applied, { ...input, previousSession: exercise.history[0]?.sets ?? [] });
 }
 
 export type DisplayedValues = {

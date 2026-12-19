@@ -30,12 +30,19 @@ async function Rule({ params }: Pick<Props, "params">) {
   const user = await requireRole("trainer", `/trainer/rules/${ruleId}`);
   if (!/^[0-9a-f-]{36}$/i.test(ruleId)) notFound();
   const supabase = await createClient();
-  const { data: rule } = await supabase
-    .from("progression_rules")
-    .select("id, name, algorithm, params")
-    .eq("id", ruleId)
-    .eq("trainer_id", user.id)
-    .maybeSingle();
+  const [{ data: rule }, { count: usage }] = await Promise.all([
+    supabase
+      .from("progression_rules")
+      .select("id, name, algorithm, params")
+      .eq("id", ruleId)
+      .eq("trainer_id", user.id)
+      .maybeSingle(),
+    // Exercises in the trainer's plans that use this rule (RLS: plans they can read).
+    supabase
+      .from("plan_exercise_progressions")
+      .select("id", { count: "exact", head: true })
+      .eq("rule_id", ruleId),
+  ]);
   const parsed = rule?.algorithm === CONDITIONS ? parseConditionsParams(rule.params) : null;
   if (!rule || !parsed) notFound();
 
@@ -43,7 +50,7 @@ async function Rule({ params }: Pick<Props, "params">) {
     <>
       <AppHeader title="Edytuj regułę" subtitle={rule.name} />
       <RuleBuilder ruleId={rule.id} initial={draftFromParams(rule.name, parsed)} />
-      <DeleteRuleButton ruleId={rule.id} />
+      <DeleteRuleButton ruleId={rule.id} usage={usage ?? 0} />
     </>
   );
 }
