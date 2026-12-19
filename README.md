@@ -123,6 +123,15 @@ Limits of a web app:
 - iOS has no vibration. Safari may also hold back the sound after the app was in the background until the next tap.
 - Wake Lock needs iOS 16.4 or newer.
 
+## Trainer: athlete workouts
+
+The trainer reads, never edits, how athletes do their plans. A name in "Podopieczni" on `/trainer` opens the athlete.
+
+- **`/trainer/athletes/[athleteId]`**: the active plan and the athlete's workouts, newest first: week and day, start (Polish time), duration, status, working sets and a "Notatka" mark when anything has a note.
+- **`/trainer/athletes/[athleteId]/workouts/[workoutId]`**: each exercise with the guideline from the time of the workout, substitutes ("Zamiennik, zamiast: …") and skips, the athlete's notes highlighted, and the sets: warm-up or working, values, RIR, and whether the athlete took the suggestion or changed it.
+- **Code:** reads in `src/lib/workout/trainer-queries.ts`, formatting in the pure `src/lib/workout/review.ts` (Vitest). No migration: RLS from step 2 already lets a trainer read workouts of active athletes only (`private.can_read_athlete_data`, tested in `rls.test.sql`). Anyone else gets 404.
+- The trainer sees what the athlete's phone has sent; a workout done offline shows up after it syncs.
+
 ## Struktura
 
 ```
