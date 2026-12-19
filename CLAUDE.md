@@ -29,7 +29,8 @@ Steps from `docs/plan-mvp.md` are too big for one context window. Split them, th
 - Read only what the sub-step needs. Don't read whole large files when a section is enough. Pipe long command output through `tail` or `grep`.
 - Run the checks that fit the change: `pnpm check` always; `pnpm db:reset && pnpm db:types && pnpm db:test && pnpm db:lint` after a migration; the related Playwright spec when a flow changes; the UI check from the global instructions when the UI changes.
 - Then stop and report: what changed (files, routes, migrations), check results with real numbers, anything left open, and the manual check steps for the user (in Polish).
-- Wait for the user's approval or corrections before going on.
+- End the report with one question that asks for the commit and previews the next sub-step: its number, what it will build, and the main files or migration it will touch. Example: "Commit as `Step 7.3: …`? Next up is 7.4: … (files …)."
+- Wait for the user's approval or corrections before going on. If they approve without changes, make the commit and start the previewed sub-step in the same turn.
 
 ### Commits, pushes and PRs
 

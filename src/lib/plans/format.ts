@@ -20,7 +20,7 @@ export function dayLabels(count: number): string[] {
 }
 
 /** Picks the Polish plural form: one, few (2–4, 22–24…), many. */
-function plural(count: number, one: string, few: string, many: string): string {
+export function plural(count: number, one: string, few: string, many: string): string {
   if (count === 1) return one;
   const lastDigit = count % 10;
   const lastTwo = count % 100;

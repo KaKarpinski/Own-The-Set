@@ -79,13 +79,19 @@ async function TrainerHome() {
         {athletes && athletes.length > 0 ? (
           <ul className="flex flex-col divide-y divide-border" data-testid="athlete-list">
             {athletes.map((row) => (
-              <li key={row.athlete_id} className="flex items-center justify-between py-3">
-                <span className="font-medium">{row.athlete?.display_name || "Bez nazwy"}</span>
-                {row.accepted_at ? (
-                  <span className="text-xs text-muted-foreground">
-                    od {dateFormat.format(new Date(row.accepted_at))}
+              <li key={row.athlete_id}>
+                <Link
+                  href={`/trainer/athletes/${row.athlete_id}`}
+                  className="flex items-center justify-between gap-3 rounded-lg py-3 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                >
+                  <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+                    {row.athlete?.display_name || "Bez nazwy"}
                   </span>
-                ) : null}
+                  <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                    {row.accepted_at ? `od ${dateFormat.format(new Date(row.accepted_at))}` : null}
+                    <ChevronRight aria-hidden className="size-4" />
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
