@@ -5,8 +5,9 @@ import { Check, ChevronLeft, ChevronRight, Timer } from "lucide-react";
 import { AppHeader, Card, PageShell, PageSkeleton } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { loadAthleteHome, type HomeDay } from "@/lib/workout/queries";
+import { loadAthleteHome, loadDayPack, type HomeDay } from "@/lib/workout/queries";
 import { cn } from "@/lib/utils";
+import { SaveDayPack } from "./save-day-pack";
 import { StartWorkoutButton } from "./start-workout-button";
 
 export const metadata: Metadata = { title: "Trening · Own The Set" };
@@ -21,6 +22,14 @@ export default function AthletePage({ searchParams }: Props) {
       </Suspense>
     </PageShell>
   );
+}
+
+/** Sends the next day's pack to the phone, after the page itself has rendered. */
+async function DayPackForPhone({ athleteId, dayId }: { athleteId: string; dayId: string }) {
+  const supabase = await createClient();
+  // Best effort: the home works without it, only the offline start does not.
+  const pack = await loadDayPack(supabase, athleteId, dayId).catch(() => null);
+  return pack ? <SaveDayPack pack={pack} /> : null;
 }
 
 const dateFormat = new Intl.DateTimeFormat("pl-PL", { day: "numeric", month: "long" });
@@ -64,6 +73,12 @@ async function AthleteHome({ searchParams }: Pick<Props, "searchParams">) {
         title={`Cześć, ${user.displayName || "sportowcu"}`}
         subtitle={trainerName ? `Trener: ${trainerName}` : "Twój trening"}
       />
+
+      {nextDayId ? (
+        <Suspense fallback={null}>
+          <DayPackForPhone athleteId={user.id} dayId={nextDayId} />
+        </Suspense>
+      ) : null}
 
       {inProgress ? (
         <Link

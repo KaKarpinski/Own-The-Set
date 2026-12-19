@@ -203,9 +203,10 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
   - **7.1 Kolejka zapisów w Dexie.** Efekty z `session.ts` trafiają do tabeli `outbox` w IndexedDB (ze znacznikiem `client_updated_at` z chwili zmiany), pętla synchronizacji wysyła je po kolei z retry i backoffem, wznawia po zdarzeniu `online`. Zapis odrzucony przez bazę na stałe (błędy danych, brak uprawnień) trafia do tabeli `rejected` i nie blokuje reszty kolejki; ekran sprawdza te same limity co baza (powtórzenia, czas, ciężar). Zakończenie treningu też idzie przez kolejkę. Wskaźnik w nagłówku: „Zapisano”, ikona braku sieci z liczbą niewysłanych zmian, „Ponów zapis” przy błędzie. Testy Vitest kolejki (`fake-indexeddb`).
   - **7.2 Last-write-wins w bazie.** Migracja: trigger na `set_logs`, `workout_exercises`, `workouts`, który ignoruje zapis starszy niż zapisany `client_updated_at` (spóźniona kolejka nie nadpisze nowszych danych). Testy pgTAP.
   - **7.3 Trening na urządzeniu.** Stan trwającego treningu (serie, wpisane wartości, zakończenie czekające na sieć) w tabeli `workouts` w Dexie, zapisywany przy każdej zmianie; po przeładowaniu ekran bierze lokalną kopię zamiast danych z serwera, więc niewysłane serie nie znikają. Kopia znika, gdy zakończenie dotrze do serwera. Pobieranie dnia na telefon przeniesione do 7.4 (potrzebne dopiero do startu offline).
-  - **7.4 Start treningu offline.** Strona `/app` zapisuje na telefon dane następnego dnia planu (ćwiczenia, recepty, reguła, historia, biblioteka do zamiennika). `start_workout` przyjmuje UUID ćwiczeń treningu z telefonu (migracja + pgTAP), telefon buduje trening lokalnie z pobranego dnia, a RPC idzie przez kolejkę. Ekran treningu renderuje się po stronie klienta z Dexie, serwer tylko sprawdza sesję, gdy jest sieć.
-  - **7.5 PWA.** `app/manifest.ts`, ikony, Serwist (wariant dla Turbopacka): cache app shell i tras podopiecznego, żeby pełne przeładowanie offline działało; instalacja na ekranie głównym; `experimental.useOffline` do sprawdzenia.
-  - **7.6 E2E offline i dokumentacja.** Playwright: offline → rozpoczęcie treningu → 3 serie → powrót sieci → dane w Supabase bez duplikatów. README, status kroku.
+  - **7.4 Paczka dnia na telefonie.** Strona `/app` liczy „paczkę” następnego dnia planu (`loadDayPack`: recepty w formie snapshotu jak w `start_workout`, ćwiczenia, reguła, historia, biblioteka do zamiennika) i zapisuje ją w tabeli `dayPacks` w Dexie; trzymamy tylko najnowszą paczkę podopiecznego. Bez UI. (Podzielone z dawnego 7.4, 2026-12-19.)
+  - **7.5 Start treningu offline.** `start_workout` przyjmuje UUID ćwiczeń treningu z telefonu (migracja + pgTAP), telefon buduje trening lokalnie z pobranego dnia, a RPC idzie przez kolejkę. Ekran treningu renderuje się po stronie klienta z Dexie, serwer tylko sprawdza sesję, gdy jest sieć.
+  - **7.6 PWA.** `app/manifest.ts`, ikony, Serwist (wariant dla Turbopacka): cache app shell i tras podopiecznego, żeby pełne przeładowanie offline działało; instalacja na ekranie głównym; `experimental.useOffline` do sprawdzenia.
+  - **7.7 E2E offline i dokumentacja.** Playwright: offline → rozpoczęcie treningu → 3 serie → powrót sieci → dane w Supabase bez duplikatów. README, status kroku.
 
 ### Krok 8: Ekran treningu (podopieczny)
 
@@ -244,6 +245,8 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Cel:** działająca wersja dla trenera i podopiecznego.
 - **Zakres:** projekt Supabase (region EU), Vercel, zmienne środowiskowe, migracje na produkcję, test na fizycznym iPhonie i Androidzie (instalacja PWA, offline, timer), podstawowy monitoring błędów (np. Sentry).
 - **Kryterium:** trener importuje prawdziwy plik, a podopieczny przechodzi cały trening na siłowni.
+- **Do sprawdzenia ręcznie po całym MVP:**
+  - **Paczka dnia na telefonie (7.4).** Podopieczny wchodzi na `/app` → w DevTools → Application → IndexedDB → `own-the-set` → `dayPacks` jest jeden wpis dla dnia oznaczonego jako następny: zgodne `dayLabel` i `weekNo`, ćwiczenia w kolejności z planu z receptą (serie, powtórzenia, ciężar startowy) i historią, niepusta `library`. Po zakończeniu treningu tego dnia i powrocie na `/app` wpis zmienia się na kolejny dzień, a stary znika. Na telefonie sprawdzić też, że trening tego dnia da się rozpocząć bez sieci.
 
 ### Po MVP
 

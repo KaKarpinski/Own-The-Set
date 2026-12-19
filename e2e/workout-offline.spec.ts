@@ -73,3 +73,63 @@ test("a finish that waits for the network survives a reload", async ({ browser }
   await expect(page.getByText("TRENING ZAKOŃCZONY")).toBeVisible();
   await expect(page.getByText(/Zaliczone serie: 1 z/)).toBeVisible();
 });
+
+test("the athlete home keeps the next day on the phone for an offline start", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const { trainer, athlete: page } = await trainerWithAthlete(browser, "day-pack");
+  await buildActivePlan(trainer);
+
+  await page.goto("/app");
+  await expect(page.getByRole("heading", { name: "Blok treningowy" })).toBeVisible();
+
+  // Reads the app's IndexedDB without creating it and without keeping it open (an open
+  // connection would block the app's own version upgrade).
+  const readPacks = () =>
+    page.evaluate(async () => {
+      const exists = (await indexedDB.databases()).some((d) => d.name === "own-the-set");
+      if (!exists) return [];
+      return new Promise<unknown[]>((resolve, reject) => {
+        const open = indexedDB.open("own-the-set");
+        open.onerror = () => reject(open.error);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains("dayPacks")) {
+            db.close();
+            return resolve([]);
+          }
+          const all = db.transaction("dayPacks").objectStore("dayPacks").getAll();
+          all.onsuccess = () => {
+            db.close();
+            resolve(all.result);
+          };
+          all.onerror = () => {
+            db.close();
+            reject(all.error);
+          };
+        };
+      });
+    });
+  await expect.poll(async () => (await readPacks()).length).toBe(1);
+
+  const [pack] = (await readPacks()) as {
+    weekNo: number;
+    dayLabel: string;
+    exercises: {
+      exercise: { name: string };
+      prescription: { sets: number; targetWeightKg: number | null; supersetGroup: string | null };
+    }[];
+    library: unknown[];
+  }[];
+  expect(pack).toMatchObject({ weekNo: 1, dayLabel: "A" });
+  expect(pack.exercises.map((e) => e.exercise.name)).toEqual([
+    "Martwy ciąg trap bar",
+    "Wyprost przedramion siedząc",
+    "Uginanie przedramion siedząc",
+    "Plank bokiem",
+  ]);
+  expect(pack.exercises[0].prescription).toMatchObject({ sets: 3, targetWeightKg: 70 });
+  expect(pack.exercises[1].prescription.supersetGroup).not.toBeNull();
+  expect(pack.library.length).toBeGreaterThan(10);
+});
