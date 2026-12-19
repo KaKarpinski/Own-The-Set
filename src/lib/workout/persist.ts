@@ -25,15 +25,24 @@ function fail(error: { message: string; code?: string }): never {
 }
 
 /**
- * Errors that a retry cannot fix: bad data (class 22), a broken constraint (class 23) or no
- * permission (42501). Anything else (no network, server down, expired session) is retried.
+ * Errors that a retry cannot fix: bad data (class 22), a broken constraint (class 23), no
+ * permission (42501) or a plan day that is gone (P0002 from start_workout). Anything else (no
+ * network, server down, expired session) is retried.
  */
 export function isRejectedWrite(error: unknown): boolean {
   if (!(error instanceof WriteError)) return false;
-  return /^(22|23)/.test(error.code) || error.code === "42501";
+  return /^(22|23)/.test(error.code) || error.code === "42501" || error.code === "P0002";
 }
 
 export type SyncOp =
+  | {
+      type: "startWorkout";
+      workoutId: string;
+      planDayId: string;
+      startedAt: string;
+      /** Prescription id → workout_exercises id, both made on the phone. */
+      exerciseIds: Record<string, string>;
+    }
   | { type: "effect"; effect: Effect; clientUpdatedAt: string }
   | { type: "finishWorkout"; workoutId: string; finishedAt: string };
 
@@ -50,6 +59,16 @@ export async function startWorkout(supabase: Client, workoutId: string, planDayI
 }
 
 export async function runOp(supabase: Client, op: SyncOp): Promise<void> {
+  if (op.type === "startWorkout") {
+    const { error } = await supabase.rpc("start_workout", {
+      p_workout_id: op.workoutId,
+      p_plan_day_id: op.planDayId,
+      p_started_at: op.startedAt,
+      p_exercise_ids: op.exerciseIds,
+    });
+    if (error) fail(error);
+    return;
+  }
   if (op.type === "finishWorkout") {
     const { error } = await supabase
       .from("workouts")

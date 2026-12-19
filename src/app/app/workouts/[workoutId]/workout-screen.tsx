@@ -95,16 +95,25 @@ export function WorkoutScreen({
     };
   }, [workout]);
 
-  // Keep the copy on the phone up to date.
-  useEffect(() => {
-    if (!ready) return;
-    saveLocalWorkout(offlineDb().workouts, {
+  /** Stores the copy on the phone with the given state. */
+  function saveCopy(next: SessionState, finished: string | null) {
+    return saveLocalWorkout(offlineDb().workouts, {
       id: workout.id,
       athleteId: workout.athleteId,
-      state,
-      finishedAt: finishedAt.current,
-    }).catch(() => setStoreFailed(true));
-  }, [ready, state, workout.id, workout.athleteId]);
+      workout,
+      library,
+      state: next,
+      finishedAt: finished,
+    });
+  }
+
+  // Keep the copy on the phone up to date, typed values included.
+  useEffect(() => {
+    if (!ready) return;
+    saveCopy(state, finishedAt.current).catch(() => setStoreFailed(true));
+    // saveCopy only reads the props and the ref; the state is what triggers a save.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, state]);
 
   const startedAt = useMemo(() => new Date(workout.startedAt).getTime(), [workout.startedAt]);
   const [now, setNow] = useState<number | null>(null);
@@ -125,8 +134,13 @@ export function WorkoutScreen({
   function apply(change: Change) {
     setState(change.state);
     if (change.effects.length === 0) return;
+    // The writes and the state they come from are stored together, so a reload right after a
+    // change cannot show a state without a set that is still sent (or the other way round).
     workoutQueue()
-      .enqueue(effectOps(change.effects, new Date().toISOString()))
+      .enqueue(effectOps(change.effects, new Date().toISOString()), {
+        tables: [offlineDb().workouts],
+        write: () => saveCopy(change.state, finishedAt.current),
+      })
       .catch(() => setStoreFailed(true));
   }
 
@@ -190,12 +204,7 @@ export function WorkoutScreen({
     const at = new Date().toISOString();
     try {
       // Stored before it is queued, so a reload while it waits shows the finish, not the workout.
-      await saveLocalWorkout(offlineDb().workouts, {
-        id: workout.id,
-        athleteId: workout.athleteId,
-        state,
-        finishedAt: at,
-      });
+      await saveCopy(state, at);
       finishedAt.current = at;
       await queue.enqueue([{ type: "finishWorkout", workoutId: workout.id, finishedAt: at }]);
     } catch {

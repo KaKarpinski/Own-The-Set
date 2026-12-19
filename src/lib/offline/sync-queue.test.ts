@@ -158,6 +158,29 @@ describe("SyncQueue", () => {
     expect(queue.getStatus()).toEqual({ state: "synced", pending: 0, rejected: 0 });
   });
 
+  it("stores the operations and the state they come from together or not at all", async () => {
+    const queue = new SyncQueue<Op>(db.queueTables, async () => {}, {
+      schedule: manualScheduler().schedule,
+    });
+    const log = db.rejected; // any other table of the same database
+
+    await queue.enqueue([{ id: "a" }], {
+      tables: [log],
+      write: () => log.add({ op: { id: "state" }, queuedAt: "", rejectedAt: "", reason: "" }),
+    });
+    expect(await log.count()).toBe(1);
+
+    await expect(
+      queue.enqueue([{ id: "b" }], {
+        tables: [log],
+        write: () => Promise.reject(new Error("quota exceeded")),
+      }),
+    ).rejects.toThrow("quota exceeded");
+    await queue.kick();
+    expect(await db.outbox.count()).toBe(0);
+    expect(await log.count()).toBe(1);
+  });
+
   it("notifies subscribers when the status changes", async () => {
     const queue = new SyncQueue<Op>(db.queueTables, async () => {});
     const states: string[] = [];

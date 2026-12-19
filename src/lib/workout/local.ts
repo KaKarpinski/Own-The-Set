@@ -7,10 +7,15 @@
 import type { Table } from "dexie";
 import type { SyncOp } from "./persist";
 import type { SessionState } from "./session";
+import type { ExerciseInfo, WorkoutData } from "./types";
 
 export type LocalWorkout = {
   id: string;
   athleteId: string;
+  /** The workout as it started, to show the screen when the server does not know it yet. */
+  workout: WorkoutData;
+  /** Exercises to pick a substitute from. */
+  library: ExerciseInfo[];
   state: SessionState;
   /** Set when the athlete finished the workout; the finish may still wait in the outbox. */
   finishedAt: string | null;

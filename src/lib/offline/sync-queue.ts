@@ -78,14 +78,30 @@ export class SyncQueue<T> {
     return () => this.listeners.delete(listener);
   };
 
-  /** Stores the operations, then starts sending. Resolves once they are stored. */
-  async enqueue(ops: T[]): Promise<void> {
+  /**
+   * Stores the operations, then starts sending. Resolves once they are stored. `alongside` writes
+   * other tables in the same transaction (the state the operations come from), so the outbox and
+   * that state are stored together or not at all.
+   */
+  async enqueue(
+    ops: T[],
+    alongside?: { tables: Table[]; write: () => Promise<unknown> },
+  ): Promise<void> {
     if (ops.length === 0) return;
     const queuedAt = this.now().toISOString();
+    const { outbox } = this.tables;
+    const rows = ops.map((op) => ({ op, queuedAt }));
     // Report the change as pending at once: "Zapisano" must not show while it is being stored.
     this.setStatus({ ...this.status, state: "syncing", pending: this.status.pending + ops.length });
     try {
-      await this.tables.outbox.bulkAdd(ops.map((op) => ({ op, queuedAt })));
+      if (alongside) {
+        await outbox.db.transaction("rw", [outbox, ...alongside.tables], async () => {
+          await outbox.bulkAdd(rows);
+          await alongside.write();
+        });
+      } else {
+        await outbox.bulkAdd(rows);
+      }
     } finally {
       void this.kick();
     }

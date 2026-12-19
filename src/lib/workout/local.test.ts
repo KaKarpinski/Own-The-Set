@@ -8,6 +8,18 @@ const state: SessionState = { rule: null, exercises: [] };
 const local: LocalWorkout = {
   id: "w-1",
   athleteId: "a-1",
+  workout: {
+    id: "w-1",
+    athleteId: "a-1",
+    status: "in_progress",
+    startedAt: "2026-12-19T09:00:00.000Z",
+    finishedAt: null,
+    weekNo: 1,
+    dayLabel: "A",
+    rule: null,
+    exercises: [],
+  },
+  library: [],
   state,
   finishedAt: null,
   savedAt: "2026-12-19T10:00:00.000Z",

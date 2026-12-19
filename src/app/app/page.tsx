@@ -134,6 +134,7 @@ async function AthleteHome({ searchParams }: Pick<Props, "searchParams">) {
                 weekNo={shown.weekNo}
                 isNext={day.id === nextDayId}
                 hasOpenWorkout={inProgress !== null}
+                athleteId={user.id}
               />
             ))}
           </ul>
@@ -174,11 +175,13 @@ function DayItem({
   weekNo,
   isNext,
   hasOpenWorkout,
+  athleteId,
 }: {
   day: HomeDay;
   weekNo: number;
   isNext: boolean;
   hasOpenWorkout: boolean;
+  athleteId: string;
 }) {
   const name = `Dzień ${day.label}`;
   return (
@@ -221,6 +224,7 @@ function DayItem({
       ) : day.state.kind === "todo" && day.exerciseCount > 0 ? (
         <StartWorkoutButton
           dayId={day.id}
+          athleteId={athleteId}
           label={`Rozpocznij: tydzień ${weekNo}, dzień ${day.label}`}
           primary={isNext && !hasOpenWorkout}
         />

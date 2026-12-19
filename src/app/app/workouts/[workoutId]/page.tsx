@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PageShell, PageSkeleton } from "@/components/page-shell";
 import { requireRole } from "@/lib/auth/session";
@@ -8,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadWorkout } from "@/lib/workout/queries";
 import { formatDecimal } from "@/lib/workout/session";
 import type { WorkoutData } from "@/lib/workout/types";
+import { LocalWorkout } from "./local-workout";
 import { formatDuration } from "./time";
 import { WorkoutScreen } from "./workout-screen";
 
@@ -34,7 +34,8 @@ async function Workout({ params }: Pick<Props, "params">) {
   const user = await requireRole("athlete", `/app/workouts/${workoutId}`);
   const supabase = await createClient();
   const data = await loadWorkout(supabase, user.id, workoutId);
-  if (!data) notFound();
+  // Not on the server yet: started on the phone, the start still waits in the outbox.
+  if (!data) return <LocalWorkout workoutId={workoutId} athleteId={user.id} />;
 
   if (data.workout.status !== "in_progress") return <Summary workout={data.workout} />;
   // The key restarts the screen's state when the server sends a fresh workout.

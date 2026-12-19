@@ -4,7 +4,7 @@
  * is kept.
  */
 import type { Table } from "dexie";
-import type { DayPack } from "./types";
+import type { DayPack, WorkoutData } from "./types";
 
 export async function storeDayPack(table: Table<DayPack, string>, pack: DayPack) {
   await table.db.transaction("rw", table, async () => {
@@ -15,4 +15,49 @@ export async function storeDayPack(table: Table<DayPack, string>, pack: DayPack)
       .delete();
     await table.put(pack);
   });
+}
+
+/**
+ * The workout start_workout will create, built on the phone from the pack: same exercises,
+ * positions and prescription snapshots, with ids made here. `exerciseIds` goes to start_workout
+ * so the server uses the same ids.
+ */
+export function workoutFromPack(
+  pack: DayPack,
+  workoutId: string,
+  startedAt: string,
+  newId: () => string,
+): { workout: WorkoutData; exerciseIds: Record<string, string> } {
+  const exerciseIds: Record<string, string> = {};
+  const exercises = [...pack.exercises]
+    .sort((a, b) => a.position - b.position)
+    .map((item) => {
+      const id = newId();
+      exerciseIds[item.prescriptionId] = id;
+      return {
+        id,
+        position: item.position,
+        status: "done" as const,
+        note: null,
+        prescription: item.prescription,
+        exercise: item.exercise,
+        plannedName: null,
+        logs: [],
+        history: item.history,
+      };
+    });
+  return {
+    workout: {
+      id: workoutId,
+      athleteId: pack.athleteId,
+      status: "in_progress",
+      startedAt,
+      finishedAt: null,
+      weekNo: pack.weekNo,
+      dayLabel: pack.dayLabel,
+      rule: pack.rule,
+      exercises,
+    },
+    exerciseIds,
+  };
 }
