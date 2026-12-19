@@ -33,7 +33,8 @@ test("the app is installable: manifest, icons and a service worker", async ({ pa
   expect(await worker.text()).toMatch(new RegExp(`revision:"${buildId}",url:"/offline"`));
 });
 
-test("without any network the athlete reloads the home, starts a workout and logs sets", async ({
+// The step 7 criterion: offline start, 3 sets, network back, data in Supabase without duplicates.
+test("without any network the athlete starts a workout, logs 3 sets and syncs them once", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -57,7 +58,7 @@ test("without any network the athlete reloads the home, starts a workout and log
   await expect(page.getByRole("heading", { name: "Tydzień 1 · Dzień A" })).toBeVisible();
 
   const trapBar = page.getByRole("article", { name: "Martwy ciąg trap bar" });
-  for (const set of ["1", "2"]) {
+  for (const set of ["1", "2", "3"]) {
     await trapBar
       .getByRole("button", { name: `Zalicz: seria ${set}, Martwy ciąg trap bar` })
       .click();
@@ -66,7 +67,7 @@ test("without any network the athlete reloads the home, starts a workout and log
   await expect(page.getByLabel(/Czeka na sieć, niewysłane zmiany: \d+/)).toBeVisible();
 
   await page.reload();
-  await expect(trapBar).toContainText("2/3");
+  await expect(trapBar).toContainText("3/3");
 
   // Any other page it has no copy of says so instead of the browser's error page.
   const other = await page.context().newPage();
@@ -79,7 +80,7 @@ test("without any network the athlete reloads the home, starts a workout and log
   await page.goto("/app");
   await page.getByRole("button", { name: "Rozpocznij: tydzień 1, dzień A" }).click();
   await expect(page).toHaveURL(workoutUrl);
-  await expect(trapBar).toContainText("2/3");
+  await expect(trapBar).toContainText("3/3");
 
   // Back online on the home: it sends the waiting changes itself and then shows the workout.
   await page.goto("/app");
@@ -89,6 +90,21 @@ test("without any network the athlete reloads the home, starts a workout and log
   });
   await page.getByRole("link", { name: /Kontynuuj trening/ }).click();
   await expect(page).toHaveURL(workoutUrl);
-  await expect(trapBar).toContainText("2/3");
+  await expect(trapBar).toContainText("3/3");
   await expect(page.getByLabel("Zapisano")).toBeVisible();
+
+  // The summary is read from the database: one workout, each set exactly once.
+  await page.getByRole("button", { name: /Zakończ trening · 3\/\d+ serii/ }).click();
+  await page
+    .getByRole("dialog", { name: "Zakończyć trening?" })
+    .getByRole("button", { name: "Zakończ" })
+    .click();
+  await expect(page.getByText("TRENING ZAKOŃCZONY")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Martwy ciąg trap bar" }),
+  ).toContainText(/^Martwy ciąg trap bar70 × 8, 70 × 8, 70 × 8$/);
+
+  await page.getByRole("link", { name: "Wróć do strony głównej" }).click();
+  await expect(page.getByRole("listitem", { name: "Dzień A" })).toContainText("Zrobiony");
+  await expect(page.getByRole("link", { name: /Kontynuuj trening/ })).toHaveCount(0);
 });

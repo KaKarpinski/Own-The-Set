@@ -93,6 +93,23 @@ The trainer's current Excel plan is loaded into the database once, as a SQL scri
 - The script lives in `fixtures/private/plan-seed.sql` next to the original file. That folder is git-ignored: it is real training data and the repo is public.
 - Run it once per database (local, then production) after both people have signed in and chosen their roles, and after `supabase/seed.sql` is loaded. Set the two e-mails at the top and run it in the Supabase Studio SQL editor (or `psql` as `postgres`). In one transaction it links the athlete to the trainer, saves the video links as the trainer's exercise overrides and creates the plan. It refuses to run twice for the same plan name.
 
+## Offline and PWA
+
+The athlete can run a whole workout without the network. The pieces:
+
+- **Outbox** (`src/lib/offline/sync-queue.ts`, `src/lib/workout/sync.ts`): every change of a workout goes into an IndexedDB queue (Dexie, database `own-the-set`) together with the local copy of the workout, in one transaction. The queue sends the changes in order, retries with backoff (1 s up to 30 s) and resumes on `online`. Writes are idempotent by UUID. A write the database refuses for good (bad data, no permission) is moved to the `rejected` table so it does not block the rest.
+- **Last-write-wins**: a trigger on `workouts`, `workout_exercises` and `set_logs` skips an update older than the stored `client_updated_at`, so a late queue cannot overwrite newer data.
+- **Workout on the phone** (`src/lib/workout/local.ts`): the workout in progress is kept in IndexedDB on every change, so a reload or a closed tab loses nothing. The copy goes away once the finish reaches the server.
+- **Day pack** (`src/lib/workout/day-pack.ts`): the athlete home stores the next plan day on the phone, so "Rozpocznij" can build the workout and queue its start without the network (`start_workout` takes the phone's ids and start time).
+- **Service worker** (`src/app/sw.ts`, Serwist, served at `/serwist/sw.js`): precaches the build's static files and `/offline`, keeps the last copy of every `/app…` page (network first, copy after 4 s), and without a copy serves `/offline`, which opens the workout from the phone's copy or says there is no connection. `src/app/manifest.ts` makes the app installable.
+
+Things to know:
+
+- The service worker is registered only in production builds. In `pnpm dev` it is off, so check offline behaviour with `pnpm build && pnpm start`. `e2e/pwa.spec.ts` runs only with `CI=1` (production build).
+- A page is kept only after it was loaded through the service worker: after the first visit, reload once. A new build drops the kept pages (they link to old chunks), so the home works offline again after one visit online.
+- The sign-in page clears the kept pages. Unsent changes in the outbox stay.
+- In Chrome DevTools: Application → Service workers / Cache storage / IndexedDB; Network → Offline to cut the network.
+
 ## Struktura
 
 ```
