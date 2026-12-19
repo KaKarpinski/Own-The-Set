@@ -199,6 +199,14 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Zakres:** Dexie (lokalne tabele: aktywny plan, ćwiczenia, workout, set_logs), pobranie planu na urządzenie przed treningiem, kolejka synchronizacji (retry, backoff, idempotencja po UUID, strategia konfliktów: last-write-wins po `client_updated_at`), Serwist (cache app shell), manifest PWA i instalacja na ekranie głównym, wskaźnik stanu synchronizacji.
 - **Kryterium:** E2E w trybie offline: rozpoczęcie treningu, zapis 3 serii, powrót sieci i dane w Supabase bez duplikatów.
 
+- **Podział na podkroki (2026-12-19, propozycja).** Gałąź `step-7-offline-pwa`, jeden podkrok na raz, commit po akceptacji. Ekran treningu zostaje bez zmian wizualnych poza wskaźnikiem synchronizacji; podmieniamy tylko zapis i źródło danych (`src/lib/workout/persist.ts`, nowy moduł `src/lib/offline/`).
+  - **7.1 Kolejka zapisów w Dexie.** Efekty z `session.ts` trafiają do tabeli `outbox` w IndexedDB (ze znacznikiem `client_updated_at` z chwili zmiany), pętla synchronizacji wysyła je po kolei z retry i backoffem, wznawia po zdarzeniu `online`. Zapis odrzucony przez bazę na stałe (błędy danych, brak uprawnień) trafia do tabeli `rejected` i nie blokuje reszty kolejki; ekran sprawdza te same limity co baza (powtórzenia, czas, ciężar). Zakończenie treningu też idzie przez kolejkę. Wskaźnik w nagłówku: „Zapisano”, ikona braku sieci z liczbą niewysłanych zmian, „Ponów zapis” przy błędzie. Testy Vitest kolejki (`fake-indexeddb`).
+  - **7.2 Last-write-wins w bazie.** Migracja: trigger na `set_logs`, `workout_exercises`, `workouts`, który ignoruje zapis starszy niż zapisany `client_updated_at` (spóźniona kolejka nie nadpisze nowszych danych). Testy pgTAP.
+  - **7.3 Trening na urządzeniu.** Stan trwającego treningu (dane + niewysłane zmiany) w Dexie; po przeładowaniu ekran bierze lokalną kopię zamiast danych z serwera, więc niewysłane serie nie znikają. Strona `/app` zapisuje na telefon dane następnego dnia planu (ćwiczenia, recepty, reguła, historia, biblioteka do zamiennika).
+  - **7.4 Start treningu offline.** `start_workout` przyjmuje UUID ćwiczeń treningu z telefonu (migracja + pgTAP), telefon buduje trening lokalnie z pobranego dnia, a RPC idzie przez kolejkę. Ekran treningu renderuje się po stronie klienta z Dexie, serwer tylko sprawdza sesję, gdy jest sieć.
+  - **7.5 PWA.** `app/manifest.ts`, ikony, Serwist (wariant dla Turbopacka): cache app shell i tras podopiecznego, żeby pełne przeładowanie offline działało; instalacja na ekranie głównym; `experimental.useOffline` do sprawdzenia.
+  - **7.6 E2E offline i dokumentacja.** Playwright: offline → rozpoczęcie treningu → 3 serie → powrót sieci → dane w Supabase bez duplikatów. README, status kroku.
+
 ### Krok 8: Ekran treningu (podopieczny)
 
 - **Cel:** główny ekran MVP.

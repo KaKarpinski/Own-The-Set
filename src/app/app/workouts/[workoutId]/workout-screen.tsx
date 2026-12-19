@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Check, LoaderCircle, X } from "lucide-react";
+import { AlertCircle, Check, CloudOff, LoaderCircle, X } from "lucide-react";
 import { newId } from "@/lib/ids";
 import { prescriptionBadges } from "@/lib/plans/format";
 import { createClient } from "@/lib/supabase/client";
 import { loadExerciseHistory } from "@/lib/workout/history";
-import { finishWorkout, runEffect } from "@/lib/workout/persist";
+import { effectOps } from "@/lib/workout/persist";
 import {
   addRow,
   completeRow,
@@ -24,17 +24,17 @@ import {
   substitute,
   uncompleteRow,
   type Change,
-  type Effect,
   type ExerciseState,
   type SessionState,
 } from "@/lib/workout/session";
+import { useSyncStatus, workoutQueue } from "@/lib/workout/sync";
 import type { ExerciseInfo, WorkoutData } from "@/lib/workout/types";
+import type { SyncStatus } from "@/lib/offline/sync-queue";
 import { cn } from "@/lib/utils";
 import { ExerciseCard, type CardActions } from "./exercise-card";
 import { FinishSheet, HistorySheet, NotesSheet, OptionsSheet, SubstituteSheet } from "./sheets";
 import { formatDuration } from "./time";
 
-type SaveState = "saved" | "saving" | "error";
 type Sheet = {
   type: "notes" | "history" | "options" | "substitute" | "finish";
   exerciseId?: string;
@@ -43,7 +43,8 @@ type Sheet = {
 /**
  * The athlete's workout, after the prototype (docs/ui-references.md): header with the day, time
  * and what is next, exercise cards with the set table, "Zakończ trening" at the bottom.
- * Changes are saved in the background, in order; a failed save can be retried.
+ * Changes go to the outbox on the phone first and are sent in the background, in order, also
+ * after the network comes back.
  */
 export function WorkoutScreen({
   workout,
@@ -57,11 +58,11 @@ export function WorkoutScreen({
   const [state, setState] = useState<SessionState>(() => initSession(workout, newId));
   const [rowErrors, setRowErrors] = useState<Record<string, string>>({});
   const [sheet, setSheet] = useState<Sheet | null>(null);
-  const [saveState, setSaveState] = useState<SaveState>("saved");
+  const sync = useSyncStatus();
+  const [storeFailed, setStoreFailed] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const [finishWaiting, setFinishWaiting] = useState(false);
   const [finishError, setFinishError] = useState<string | null>(null);
-  const queue = useRef<Effect[]>([]);
-  const running = useRef<Promise<boolean> | null>(null);
 
   const startedAt = useMemo(() => new Date(workout.startedAt).getTime(), [workout.startedAt]);
   const [now, setNow] = useState<number | null>(null);
@@ -74,33 +75,17 @@ export function WorkoutScreen({
     };
   }, []);
 
-  /** Saves queued changes one by one; resolves false when one fails (it stays queued). */
-  function drain(): Promise<boolean> {
-    if (running.current) return running.current;
-    setSaveState("saving");
-    running.current = (async () => {
-      while (queue.current.length > 0) {
-        try {
-          await runEffect(supabase, queue.current[0]);
-          queue.current.shift();
-        } catch {
-          setSaveState("error");
-          return false;
-        }
-      }
-      setSaveState("saved");
-      return true;
-    })().finally(() => {
-      running.current = null;
-    });
-    return running.current;
-  }
+  // The finish was stored while offline: show the summary once everything is sent.
+  useEffect(() => {
+    if (finishWaiting && sync.state === "synced") router.refresh();
+  }, [finishWaiting, sync.state, router]);
 
   function apply(change: Change) {
     setState(change.state);
     if (change.effects.length === 0) return;
-    queue.current.push(...change.effects);
-    void drain();
+    workoutQueue()
+      .enqueue(effectOps(change.effects, new Date().toISOString()))
+      .catch(() => setStoreFailed(true));
   }
 
   function clearRowError(rowId: string) {
@@ -159,15 +144,18 @@ export function WorkoutScreen({
   async function finish() {
     setFinishing(true);
     setFinishError(null);
-    const saved = await drain();
+    const queue = workoutQueue();
     try {
-      if (!saved) throw new Error("unsaved");
-      await finishWorkout(supabase, workout.id, new Date().toISOString());
-      router.refresh();
+      await queue.enqueue([
+        { type: "finishWorkout", workoutId: workout.id, finishedAt: new Date().toISOString() },
+      ]);
     } catch {
-      setFinishError("Nie udało się zakończyć treningu. Sprawdź połączenie i spróbuj ponownie.");
+      setFinishError("Nie udało się zapisać zakończenia na telefonie. Spróbuj ponownie.");
       setFinishing(false);
+      return;
     }
+    if (await queue.kick()) router.refresh();
+    else setFinishWaiting(true);
   }
 
   async function pickSubstitute(exerciseId: string, replacement: ExerciseInfo) {
@@ -207,7 +195,11 @@ export function WorkoutScreen({
               trening {elapsed ?? "–:––"}
             </p>
           </div>
-          <SaveIndicator state={saveState} onRetry={() => void drain()} />
+          <SyncIndicator
+            status={sync}
+            storeFailed={storeFailed}
+            onRetry={() => void workoutQueue().kick()}
+          />
         </div>
         <p className="text-center text-[13px] leading-[18px] text-[#C9CBC0]" aria-live="polite">
           {nextUpText(state)}
@@ -327,9 +319,12 @@ export function WorkoutScreen({
           planned={progress.planned}
           elapsed={elapsed}
           pending={finishing}
+          waiting={finishWaiting}
           error={finishError}
           onConfirm={finish}
-          onClose={() => setSheet(null)}
+          onClose={() => {
+            if (!finishing) setSheet(null);
+          }}
         />
       ) : null}
     </div>
@@ -347,8 +342,16 @@ function groupBySuperset(exercises: ExerciseState[]) {
   return groups;
 }
 
-function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => void }) {
-  if (state === "error") {
+function SyncIndicator({
+  status,
+  storeFailed,
+  onRetry,
+}: {
+  status: SyncStatus;
+  storeFailed: boolean;
+  onRetry: () => void;
+}) {
+  if (storeFailed || status.state === "error") {
     return (
       <button
         type="button"
@@ -360,12 +363,36 @@ function SaveIndicator({ state, onRetry }: { state: SaveState; onRetry: () => vo
       </button>
     );
   }
+  if (status.state === "waiting") {
+    return (
+      <span
+        role="status"
+        aria-label={`Czeka na sieć, niewysłane zmiany: ${status.pending}`}
+        className="inline-flex h-11 items-center gap-1 px-2 text-xs font-semibold text-muted-foreground tabular-nums"
+      >
+        <CloudOff aria-hidden className="size-4" />
+        {status.pending}
+      </span>
+    );
+  }
+  if (status.state === "synced" && status.rejected > 0) {
+    return (
+      <span
+        role="status"
+        aria-label={`Nie zapisano zmian: ${status.rejected}`}
+        className="inline-flex h-11 items-center gap-1 px-2 text-xs font-semibold text-destructive tabular-nums"
+      >
+        <AlertCircle aria-hidden className="size-4" />
+        {status.rejected}
+      </span>
+    );
+  }
   return (
     <span
       role="status"
       className="inline-flex size-11 items-center justify-center text-muted-foreground"
     >
-      {state === "saving" ? (
+      {status.state === "syncing" ? (
         <LoaderCircle aria-label="Zapisuję" className="size-4 animate-spin" />
       ) : (
         <Check aria-label="Zapisano" className="size-4" />

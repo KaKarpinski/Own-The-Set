@@ -160,6 +160,17 @@ describe("workout session", () => {
     });
   });
 
+  it("refuses values the database would reject", () => {
+    const state = session();
+    const rowId = state.exercises[0].rows[0].id;
+    const tooManyReps = setRowField(state, "we-1", rowId, "reps", "8888");
+    expect(completeRow(tooManyReps, "we-1", rowId)).toEqual({ error: "Najwyżej 500 powtórzeń." });
+    const tooHeavy = setRowField(state, "we-1", rowId, "weight", "12000");
+    expect(completeRow(tooHeavy, "we-1", rowId)).toEqual({
+      error: "Ciężar może mieć najwyżej 9999,99 kg.",
+    });
+  });
+
   it("warm-ups go before working sets, are not suggested and do not count", () => {
     let state = addRow(session(), "we-1", "warmup", newId);
     state = addRow(state, "we-1", "warmup", newId);
