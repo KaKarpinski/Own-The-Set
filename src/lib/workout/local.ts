@@ -48,3 +48,30 @@ export async function saveLocalWorkout(
 export async function afterSent(table: Workouts, op: SyncOp) {
   if (op.type === "finishWorkout") await table.delete(op.workoutId);
 }
+
+/** Older copies are left over from abandoned workouts and must not block a new start. */
+const OPEN_WORKOUT_MAX_AGE_MS = 12 * 60 * 60 * 1000;
+
+/**
+ * The workout of this plan day the athlete started on this phone and has not finished. The home
+ * may not know it yet (its start still waits in the outbox, or the page is an offline copy), so
+ * "Rozpocznij" opens it instead of starting a second one.
+ */
+export async function findOpenWorkout(
+  table: Workouts,
+  athleteId: string,
+  planDayId: string,
+  now = new Date(),
+): Promise<LocalWorkout | null> {
+  const since = now.getTime() - OPEN_WORKOUT_MAX_AGE_MS;
+  const open = await table
+    .filter(
+      (local) =>
+        local.athleteId === athleteId &&
+        local.finishedAt === null &&
+        local.workout?.planDayId === planDayId &&
+        Date.parse(local.savedAt) >= since,
+    )
+    .toArray();
+  return open.sort((a, b) => b.savedAt.localeCompare(a.savedAt))[0] ?? null;
+}

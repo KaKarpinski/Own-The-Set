@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { loadAthleteHome, loadDayPack, type HomeDay } from "@/lib/workout/queries";
 import { cn } from "@/lib/utils";
 import { SaveDayPack } from "./save-day-pack";
+import { SendPendingChanges } from "./send-pending-changes";
 import { StartWorkoutButton } from "./start-workout-button";
 
 export const metadata: Metadata = { title: "Trening · Own The Set" };
@@ -17,6 +18,7 @@ type Props = PageProps<"/app">;
 export default function AthletePage({ searchParams }: Props) {
   return (
     <PageShell>
+      <SendPendingChanges />
       <Suspense fallback={<PageSkeleton />}>
         <AthleteHome searchParams={searchParams} />
       </Suspense>

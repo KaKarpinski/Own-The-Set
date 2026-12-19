@@ -1,7 +1,13 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { OfflineDb } from "@/lib/offline/db";
-import { afterSent, resumable, saveLocalWorkout, type LocalWorkout } from "./local";
+import {
+  afterSent,
+  findOpenWorkout,
+  resumable,
+  saveLocalWorkout,
+  type LocalWorkout,
+} from "./local";
 import type { SessionState } from "./session";
 
 const state: SessionState = { rule: null, exercises: [] };
@@ -11,6 +17,7 @@ const local: LocalWorkout = {
   workout: {
     id: "w-1",
     athleteId: "a-1",
+    planDayId: "day-a",
     status: "in_progress",
     startedAt: "2026-12-19T09:00:00.000Z",
     finishedAt: null,
@@ -80,5 +87,39 @@ describe("local copy in IndexedDB", () => {
       finishedAt: "2026-12-19T11:00:00.000Z",
     });
     expect(await db.workouts.get("w-1")).toBeUndefined();
+  });
+});
+
+describe("findOpenWorkout", () => {
+  let db: OfflineDb;
+  const now = new Date("2026-12-19T11:00:00.000Z");
+  const copy = (id: string, changes: Partial<LocalWorkout> = {}): LocalWorkout => ({
+    ...local,
+    id,
+    workout: { ...local.workout, id },
+    ...changes,
+  });
+
+  beforeEach(() => {
+    db = new OfflineDb(`find-open-${crypto.randomUUID()}`);
+  });
+  afterEach(() => db.delete());
+
+  it("finds the newest unfinished copy of this athlete's plan day", async () => {
+    await db.workouts.bulkPut([
+      copy("older", { savedAt: "2026-12-19T09:00:00.000Z" }),
+      copy("newer", { savedAt: "2026-12-19T10:30:00.000Z" }),
+    ]);
+    expect((await findOpenWorkout(db.workouts, "a-1", "day-a", now))?.id).toBe("newer");
+  });
+
+  it("skips finished copies, other days, other athletes and copies older than 12 hours", async () => {
+    await db.workouts.bulkPut([
+      copy("finished", { finishedAt: "2026-12-19T10:40:00.000Z" }),
+      copy("other-day", { workout: { ...local.workout, id: "other-day", planDayId: "day-b" } }),
+      copy("other-athlete", { athleteId: "a-2" }),
+      copy("stale", { savedAt: "2026-12-18T22:59:00.000Z" }),
+    ]);
+    expect(await findOpenWorkout(db.workouts, "a-1", "day-a", now)).toBeNull();
   });
 });

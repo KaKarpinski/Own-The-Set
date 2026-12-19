@@ -50,6 +50,7 @@ export function workoutFromPack(
     workout: {
       id: workoutId,
       athleteId: pack.athleteId,
+      planDayId: pack.planDayId,
       status: "in_progress",
       startedAt,
       finishedAt: null,

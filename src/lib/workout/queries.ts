@@ -192,7 +192,7 @@ export async function loadWorkout(
   const { data, error } = await supabase
     .from("workouts")
     .select(
-      `id, athlete_id, status, started_at, finished_at,
+      `id, athlete_id, plan_day_id, status, started_at, finished_at,
        plan_day:plan_days(label, plan_week:plan_weeks(week_no, plan:plans(trainer_id))),
        workout_exercises(id, position, status, note, prescription_snapshot,
          prescription:prescriptions(exercise:exercises(name)),
@@ -220,6 +220,7 @@ export async function loadWorkout(
     workout: {
       id: data.id,
       athleteId: data.athlete_id,
+      planDayId: data.plan_day_id,
       status: data.status,
       startedAt: data.started_at,
       finishedAt: data.finished_at,

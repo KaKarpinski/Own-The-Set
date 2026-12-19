@@ -65,6 +65,7 @@ function session(exercises: WorkoutExerciseData[] = [exercise()]): SessionState 
   const data: WorkoutData = {
     id: "w-1",
     athleteId: "a-1",
+    planDayId: "day-a",
     status: "in_progress",
     startedAt: "2026-12-19T10:00:00Z",
     finishedAt: null,

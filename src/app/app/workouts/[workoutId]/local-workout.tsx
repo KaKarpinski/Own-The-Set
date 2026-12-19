@@ -9,9 +9,10 @@ import { WorkoutScreen } from "./workout-screen";
 
 /**
  * A workout the server does not know yet: started on the phone, its start still waits in the
- * outbox. Shown from the copy on the phone; "not found" when there is none.
+ * outbox. Shown from the copy on the phone; "not found" when there is none. Without `athleteId`
+ * (the offline page, which cannot check the session) any copy on this phone is shown.
  */
-export function LocalWorkout({ workoutId, athleteId }: { workoutId: string; athleteId: string }) {
+export function LocalWorkout({ workoutId, athleteId }: { workoutId: string; athleteId?: string }) {
   const [local, setLocal] = useState<Stored | null | undefined>(undefined);
 
   useEffect(() => {
@@ -21,7 +22,10 @@ export function LocalWorkout({ workoutId, athleteId }: { workoutId: string; athl
       .then((stored) => stored ?? null)
       .catch(() => null)
       .then((stored) => {
-        if (active) setLocal(stored?.athleteId === athleteId && stored.workout ? stored : null);
+        if (active) {
+          const mine = stored && (athleteId === undefined || stored.athleteId === athleteId);
+          setLocal(mine && stored.workout ? stored : null);
+        }
       });
     return () => {
       active = false;

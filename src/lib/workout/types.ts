@@ -74,6 +74,8 @@ export type WorkoutExerciseData = {
 export type WorkoutData = {
   id: string;
   athleteId: string;
+  /** The plan day it was started from; null when that day was deleted. */
+  planDayId: string | null;
   status: "in_progress" | "finished" | "abandoned";
   startedAt: string;
   finishedAt: string | null;
