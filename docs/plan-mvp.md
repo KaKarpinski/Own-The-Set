@@ -250,6 +250,11 @@ Konwencja dla każdego agenta: przeczytaj ten plik i `docs/decisions.md` (jeśli
 - **Zależności:** kroki 2, 3, 8.
 - **Kryterium:** po zakończeniu i synchronizacji treningu przez podopiecznego trener widzi go w swoim panelu z notatkami.
 
+- **Podział na podkroki (2026-12-19).** Gałąź `step-9b-trainer-workouts`, jeden podkrok na raz, commit po akceptacji. Bez migracji: odczyt treningów, ćwiczeń i serii przez trenera dają już polityki RLS z kroku 2 (`private.can_read_athlete_data`, testy w `rls.test.sql`: trener widzi treningi i serie aktywnego podopiecznego, nie widzi cudzych ani zaproszonych, nie może ich edytować). Wygląd w stylu istniejących ekranów trenera (`PageShell`, `Card`), układ serii jak w tabeli z ekranu treningu, tylko do odczytu.
+  - **9b.1 Lista treningów podopiecznego.** Nazwa podopiecznego na `/trainer` staje się linkiem do `/trainer/athletes/[athleteId]`. Strona: aktywny plan, lista treningów od najnowszego (data, tydzień i dzień planu, czas trwania, status: zakończony, w trakcie, przerwany), liczba serii roboczych i znacznik „notatka”, gdy trening ma jakąkolwiek notatkę. `notFound()`, gdy to nie jest aktywny podopieczny trenera. Zapytanie w `src/lib/workout/trainer-queries.ts`, formatowanie (czas trwania, status) w czystej funkcji z testami Vitest.
+  - **9b.2 Szczegóły treningu.** Trasa `/trainer/athletes/[athleteId]/workouts/[workoutId]`. Nagłówek (data, dzień, czas trwania, status, notatka do treningu). Ćwiczenia w kolejności z planu z linią wytycznych ze snapshotu recepty, oznaczenia „pominięte” i „zamiennik: X zamiast Y”. Tabela serii: rozgrzewka/robocza, kg, powtórzenia albo czas, RIR, podpowiedź przyjęta albo zmieniona (z wartością podpowiedzi). Notatki do ćwiczenia i do serii wyróżnione. Mapowanie wierszy na widok w czystej funkcji z testami.
+  - **9b.3 E2E i dokumentacja.** Playwright: podopieczny przechodzi dzień (rozgrzewka, seria z przyjętą i zmienioną podpowiedzią, notatka do serii, pominięcie, zamiennik), kończy trening, trener widzi go na liście i w szczegółach z notatkami; inny trener dostaje 404. README, status kroku.
+
 ### Krok 10: QA i wdrożenie
 
 - **Cel:** działająca wersja dla trenera i podopiecznego.
